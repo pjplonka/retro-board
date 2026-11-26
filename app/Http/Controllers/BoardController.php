@@ -1,0 +1,66 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\BoardTemplate;
+use App\Http\Resources\BoardResource;
+use App\Models\Board;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class BoardController extends Controller
+{
+    public function index(Request $request): Response
+    {
+        $showArchived = $request->boolean('archived');
+
+        return Inertia::render('Boards/Index', [
+            'boards' => Board::query()
+                ->when($showArchived, fn ($query) => $query->whereNotNull('archived_at'), fn ($query) => $query->whereNull('archived_at'))
+                ->withCount('cards')
+                ->latest()
+                ->get()
+                ->map(fn (Board $board) => [
+                    'id' => $board->id,
+                    'name' => $board->name,
+                    'phase' => $board->phase->value,
+                    'cards_count' => $board->cards_count,
+                    'created_at' => $board->created_at->toIso8601String(),
+                    'archived' => $board->archived_at !== null,
+                ]),
+            'templates' => BoardTemplate::options(),
+            'showArchived' => $showArchived,
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:120'],
+            'template' => ['required', Rule::enum(BoardTemplate::class)],
+        ]);
+
+        $board = DB::transaction(function () use ($validated) {
+            $board = Board::create(['name' => $validated['name']]);
+
+            foreach (BoardTemplate::from($validated['template'])->zones() as $position => $zone) {
+                $board->zones()->create([...$zone, 'position' => $position]);
+            }
+
+            return $board;
+        });
+
+        return redirect()->route('boards.show', $board);
+    }
+
+    public function show(Request $request, Board $board): Response
+    {
+        return Inertia::render('Boards/Show', [
+            'board' => BoardResource::for($board, $request->user())->resolve(),
+        ]);
+    }
+}
