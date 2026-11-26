@@ -139,4 +139,31 @@ class CardTest extends TestCase
             ->putJson(route('cards.move', $card), ['zone_id' => $this->zone->id, 'x' => 0, 'y' => 0])
             ->assertForbidden();
     }
+
+    public function test_a_card_added_without_a_position_goes_to_the_first_free_spot(): void
+    {
+        $this->card(['x' => 16, 'y' => 16]);
+
+        $placed = $this->actingAs($this->author)
+            ->postJson(route('cards.store', $this->board), ['zone_id' => $this->zone->id, 'text' => 'Auto'])
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertSame([Zone::WIDTH - Card::WIDTH - 16, 16], [$placed['x'], $placed['y']]);
+    }
+
+    public function test_cards_added_one_after_another_without_a_position_never_overlap(): void
+    {
+        foreach (range(1, 6) as $index) {
+            $this->actingAs($this->author)->postJson(route('cards.store', $this->board), ['zone_id' => $this->zone->id, 'text' => "Card {$index}"]);
+        }
+
+        $positions = Card::all()->map(fn (Card $card) => "{$card->x},{$card->y}");
+        $this->assertCount(6, $positions->unique());
+    }
+
+    private function card(array $attributes = []): Card
+    {
+        return Card::factory()->for($this->board)->for($this->zone)->create($attributes);
+    }
 }

@@ -9,6 +9,7 @@ use App\Http\Resources\CardResource;
 use App\Models\Board;
 use App\Models\Card;
 use App\Models\Cluster;
+use App\Models\Zone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,6 +24,11 @@ class CardController extends Controller
      */
     private const MAX_COORDINATE = 4000;
 
+    /**
+     * Adds a card at a given position, or, without one, at the zone's first free spot.
+     * Free spots are found inside a write transaction, so cards added by several
+     * participants at the same moment never land on top of each other.
+     */
     public function store(Request $request, Board $board): JsonResponse
     {
         abort_unless($board->phase->allowsCreatingCards(), Response::HTTP_CONFLICT, 'W tej fazie nie można dodawać karteczek.');
@@ -30,10 +36,22 @@ class CardController extends Controller
         $validated = $request->validate([
             'zone_id' => ['required', Rule::exists('zones', 'id')->where('board_id', $board->id)],
             'text' => ['required', 'string', 'max:280'],
-            ...$this->positionRules(),
+            'x' => ['nullable', 'required_with:y', 'integer', 'min:0', 'max:'.self::MAX_COORDINATE],
+            'y' => ['nullable', 'required_with:x', 'integer', 'min:0', 'max:'.self::MAX_COORDINATE],
         ]);
 
-        $card = $board->cards()->create([...$validated, 'author_id' => $request->user()->id]);
+        $card = DB::transaction(function () use ($board, $validated, $request) {
+            $position = isset($validated['x'])
+                ? ['x' => $validated['x'], 'y' => $validated['y']]
+                : Zone::findOrFail($validated['zone_id'])->firstFreeSpot();
+
+            return $board->cards()->create([
+                'zone_id' => $validated['zone_id'],
+                'text' => $validated['text'],
+                ...$position,
+                'author_id' => $request->user()->id,
+            ]);
+        });
 
         return $this->respondWithSavedCard($request, $card, Response::HTTP_CREATED);
     }

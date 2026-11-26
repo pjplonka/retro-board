@@ -27,14 +27,14 @@ RUN apk add --no-cache nginx supervisor \
         echo 'opcache.enable=1'; \
         echo 'opcache.memory_consumption=128'; \
         echo 'opcache.validate_timestamps=0'; \
-    } > /usr/local/etc/php/conf.d/opcache-production.ini \
-    && echo 'clear_env = no' >> /usr/local/etc/php-fpm.d/www.conf
+    } > /usr/local/etc/php/conf.d/opcache-production.ini
 
 WORKDIR /var/www/html
 
 COPY --from=vendor /app ./
 COPY --from=assets /app/public/build ./public/build
 COPY docker/nginx.conf /etc/nginx/http.d/default.conf
+COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zz-retro.conf
 COPY docker/supervisord.conf /etc/supervisord.conf
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 

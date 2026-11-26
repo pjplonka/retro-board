@@ -556,7 +556,8 @@ function startDraftInZone(zone) {
                 (obstacle) => x < obstacle.x + obstacle.width && x + CARD_WIDTH > obstacle.x && y < obstacle.y + obstacle.height && y + CARD_HEIGHT > obstacle.y,
             );
             if (!overlaps) {
-                draft.value = { zone_id: zone.id, x, y };
+                // The server picks the final spot (others may be adding cards at the same moment).
+                draft.value = { zone_id: zone.id, x, y, autoPlaced: true };
                 return;
             }
         }
@@ -564,10 +565,11 @@ function startDraftInZone(zone) {
 }
 
 async function saveDraft(text) {
-    const placement = draft.value;
+    const { autoPlaced, ...placement } = draft.value;
     draft.value = null;
+    const position = autoPlaced ? { zone_id: placement.zone_id } : placement;
     try {
-        upsertCard(await http.post(`/boards/${props.board.id}/cards`, { ...placement, text }));
+        upsertCard(await http.post(`/boards/${props.board.id}/cards`, { ...position, text }));
     } catch (error) {
         flash(error.message);
     }
