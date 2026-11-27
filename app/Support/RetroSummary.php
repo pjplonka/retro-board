@@ -13,6 +13,11 @@ use Illuminate\Support\Collection;
  */
 class RetroSummary
 {
+    /**
+     * Each action item in the Slack message starts with one of these, in random order (no repeats while they last).
+     */
+    private const SLACK_EMOJIS = ['🚀', '🎯', '🔥', '💡', '🛠️', '✨', '📌', '🧹', '⚡', '🌱', '🔧', '📈', '🧭', '🏁', '💪', '🤝', '🧩', '🔍', '📣', '🍀'];
+
     public function __construct(private Board $board)
     {
         $this->board->loadMissing(['zones', 'cards', 'clusters', 'actionItems']);
@@ -107,6 +112,8 @@ class RetroSummary
      */
     public function actionItemsForSlack(): string
     {
+        $emojis = collect(self::SLACK_EMOJIS)->shuffle()->values();
+
         $date = $this->board->created_at->locale('pl')->isoFormat('D MMMM YYYY');
 
         $lines = ["*Action Items z retro „{$this->inline($this->board->name)}” ({$date})*", ''];
@@ -115,8 +122,8 @@ class RetroSummary
             $lines[] = '_Nic nie ustaliliśmy._';
         }
 
-        foreach ($this->board->actionItems as $item) {
-            $line = '👉 '.$this->inline($item->text);
+        foreach ($this->board->actionItems->values() as $index => $item) {
+            $line = $emojis[$index % $emojis->count()].' '.$this->inline($item->text);
             $line .= $item->owner !== '' ? ' → *'.$this->inline($item->owner).'*' : '';
             $lines[] = $line;
         }

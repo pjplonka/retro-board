@@ -233,8 +233,8 @@ class DiscussionTest extends TestCase
             ->getContent();
 
         $this->assertStringStartsWith('*Action Items z retro „Retro sprint 7”', $message);
-        $this->assertStringContainsString('👉 Cache dla zależności → *Ania*', $message);
-        $this->assertStringContainsString("👉 Skrócić / daily\n", $message);
+        $this->assertStringContainsString(' Cache dla zależności → *Ania*', $message);
+        $this->assertStringContainsString(" Skrócić / daily\n", $message);
     }
 
     public function test_exports_keep_polish_letters_intact(): void
@@ -243,7 +243,7 @@ class DiscussionTest extends TestCase
 
         $message = $this->actingAs($this->facilitator)->get(route('boards.export.slack', $this->board))->getContent();
 
-        $this->assertStringContainsString('👉 Przegląd alertów, ąęśćź → *Łucja*', $message);
+        $this->assertStringContainsString(' Przegląd alertów, ąęśćź → *Łucja*', $message);
     }
 
     public function test_the_slack_message_is_not_available_before_discussion(): void
