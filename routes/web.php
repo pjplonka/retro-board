@@ -13,6 +13,7 @@ use App\Http\Controllers\DiscussedTopicController;
 use App\Http\Controllers\FacilitatorController;
 use App\Http\Controllers\JoinController;
 use App\Http\Controllers\PhaseController;
+use App\Http\Controllers\QuickAddController;
 use App\Http\Controllers\TimerController;
 use App\Http\Controllers\VoteController;
 use App\Http\Controllers\ZoneController;
@@ -28,6 +29,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/', [BoardController::class, 'index'])->name('boards.index');
     Route::post('/boards', [BoardController::class, 'store'])->name('boards.store');
     Route::get('/boards/{board}', [BoardController::class, 'show'])->name('boards.show');
+    Route::get('/boards/{board}/quick', [QuickAddController::class, 'show'])->name('boards.quick');
     Route::get('/boards/{board}/export.md', [BoardExportController::class, 'show'])->name('boards.export');
     Route::post('/boards/{board}/archive', [BoardArchiveController::class, 'store'])->name('boards.archive');
     Route::delete('/boards/{board}/archive', [BoardArchiveController::class, 'destroy'])->name('boards.unarchive');

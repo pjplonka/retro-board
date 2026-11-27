@@ -85,7 +85,7 @@ function formatDate(iso) {
                     <li v-for="board in boards" :key="board.id" class="group relative">
                         <Link
                             :href="`/boards/${board.id}`"
-                            class="flex items-center gap-4 rounded-xl border border-slate-200 bg-white py-3 pr-32 pl-4 shadow-sm transition hover:border-indigo-300 hover:shadow"
+                            class="flex items-center gap-4 rounded-xl border border-slate-200 bg-white py-3 pr-48 pl-4 shadow-sm transition hover:border-indigo-300 hover:shadow"
                         >
                             <div class="min-w-0 flex-1">
                                 <div class="truncate font-medium text-slate-900">{{ board.name }}</div>
@@ -95,13 +95,23 @@ function formatDate(iso) {
                                 {{ phaseInfo(board.phase).label }}
                             </span>
                         </Link>
-                        <button
-                            type="button"
-                            class="absolute top-1/2 right-3 -translate-y-1/2 rounded-md px-2 py-1 text-xs text-slate-500 opacity-0 transition group-hover:opacity-100 hover:bg-slate-100 hover:text-slate-800 focus:opacity-100"
-                            @click="toggleArchived(board)"
-                        >
-                            {{ board.archived ? 'Przywróć' : 'Archiwizuj' }}
-                        </button>
+                        <div class="absolute top-1/2 right-3 flex -translate-y-1/2 items-center gap-1">
+                            <Link
+                                v-if="board.phase === 'writing' && !board.archived"
+                                :href="`/boards/${board.id}/quick`"
+                                class="rounded-md px-2 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-50"
+                                title="Zapisz myśl bez otwierania tablicy"
+                            >
+                                ✎ Dopisz
+                            </Link>
+                            <button
+                                type="button"
+                                class="rounded-md px-2 py-1 text-xs text-slate-500 opacity-0 transition group-hover:opacity-100 hover:bg-slate-100 hover:text-slate-800 focus:opacity-100"
+                                @click="toggleArchived(board)"
+                            >
+                                {{ board.archived ? 'Przywróć' : 'Archiwizuj' }}
+                            </button>
+                        </div>
                     </li>
                 </ul>
             </section>

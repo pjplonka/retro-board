@@ -1,5 +1,5 @@
 <script setup>
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import AppHeader from '../../components/AppHeader.vue';
 import BoardToolbar from '../../components/BoardToolbar.vue';
@@ -611,6 +611,14 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
             <h1 class="truncate font-medium text-slate-900">{{ board.name }}</h1>
             <span class="hidden truncate text-sm text-slate-500 lg:inline">— {{ phase.hint }}</span>
             <template #right>
+                <Link
+                    v-if="board.phase === 'writing'"
+                    :href="`/boards/${board.id}/quick`"
+                    class="hidden rounded-md px-2 py-1 text-sm text-indigo-600 hover:bg-indigo-50 sm:block"
+                    title="Prosty widok do zapisywania myśli w trakcie sprintu, z listą twoich karteczek"
+                >
+                    ✎ Moje karteczki
+                </Link>
                 <PresenceAvatars :members="members" :me-id="me.id" :facilitator-id="board.facilitator?.id ?? null" />
             </template>
         </AppHeader>
