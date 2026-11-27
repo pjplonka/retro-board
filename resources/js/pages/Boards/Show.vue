@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import AppHeader from '../../components/AppHeader.vue';
 import BoardToolbar from '../../components/BoardToolbar.vue';
 import ClusterFrame from '../../components/ClusterFrame.vue';
@@ -125,6 +125,24 @@ const draft = ref(null);
 const editingId = ref(null);
 const notice = ref(null);
 let noticeTimer = null;
+
+/* The facilitator renames the board by clicking its name in the header. */
+const nameDraft = ref(null);
+const nameInput = ref(null);
+
+async function startRenaming() {
+    nameDraft.value = props.board.name;
+    await nextTick();
+    nameInput.value?.select();
+}
+
+function finishRenaming(save) {
+    const name = nameDraft.value?.trim();
+    nameDraft.value = null;
+    if (save && name && name !== props.board.name) {
+        boardAction('patch', `/boards/${props.board.id}/settings`, { name }, flash);
+    }
+}
 
 function flash(message) {
     notice.value = message;
@@ -637,7 +655,29 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
 
         <AppHeader>
             <span class="text-slate-300">/</span>
-            <h1 class="truncate font-medium text-slate-900">{{ board.name }}</h1>
+            <input
+                v-if="nameDraft !== null"
+                ref="nameInput"
+                v-model="nameDraft"
+                maxlength="120"
+                aria-label="Nazwa tablicy"
+                class="min-w-0 rounded-md border border-indigo-400 px-2 py-0.5 font-medium text-slate-900 outline-none focus:ring-2 focus:ring-indigo-200"
+                @keydown.enter.prevent="finishRenaming(true)"
+                @keydown.esc="finishRenaming(false)"
+                @blur="finishRenaming(true)"
+            />
+            <h1 v-else-if="!isFacilitator" class="truncate font-medium text-slate-900">{{ board.name }}</h1>
+            <h1 v-else class="min-w-0">
+                <button
+                    type="button"
+                    class="group/name flex max-w-full items-center gap-1.5 rounded-md px-1 font-medium text-slate-900 hover:bg-slate-100"
+                    title="Zmień nazwę tablicy"
+                    @click="startRenaming"
+                >
+                    <span class="truncate">{{ board.name }}</span>
+                    <span class="text-sm text-slate-400 opacity-0 group-hover/name:opacity-100" aria-hidden="true">✎</span>
+                </button>
+            </h1>
             <span class="hidden truncate text-sm text-slate-500 lg:inline">— {{ phase.hint }}</span>
             <template #right>
                 <Link
