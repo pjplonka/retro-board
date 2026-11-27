@@ -56,7 +56,7 @@ function submit() {
                     id="name"
                     v-model="form.name"
                     type="text"
-                    maxlength="40"
+                    maxlength="100"
                     autofocus
                     required
                     class="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"

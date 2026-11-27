@@ -2,12 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Events\VotesCounted;
 use App\Models\Board;
 use App\Models\Card;
 use App\Models\Cluster;
 use App\Models\Participant;
 use App\Models\Zone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
@@ -90,5 +92,30 @@ class VoteTest extends TestCase
 
         $this->actingAs($this->voter)->get(route('boards.show', $this->board))
             ->assertInertia(fn (AssertableInertia $page) => $page->where("board.vote_totals.cards.{$card->id}", 1));
+    }
+
+    public function test_spending_a_vote_shares_only_how_many_votes_the_participant_has_used(): void
+    {
+        Event::fake([VotesCounted::class]);
+        $card = Card::factory()->for($this->board)->create(['zone_id' => $this->zone->id]);
+
+        $this->actingAs($this->voter)->postJson(route('votes.store', $this->board), ['card_id' => $card->id])->assertCreated();
+        $this->actingAs($this->voter)->postJson(route('votes.store', $this->board), ['card_id' => $card->id])->assertCreated();
+        $this->actingAs($this->voter)->deleteJson(route('votes.destroy', $this->board), ['card_id' => $card->id])->assertOk();
+
+        Event::assertDispatched(VotesCounted::class, 3);
+        Event::assertDispatched(VotesCounted::class, fn (VotesCounted $event) => $event->broadcastWith() === ['participant_id' => $this->voter->id, 'votes_used' => 1]);
+    }
+
+    public function test_the_board_tells_how_many_votes_each_participant_has_used_while_voting(): void
+    {
+        $card = Card::factory()->for($this->board)->create(['zone_id' => $this->zone->id]);
+        $this->board->votes()->createMany([
+            ['card_id' => $card->id, 'participant_id' => $this->voter->id],
+            ['card_id' => $card->id, 'participant_id' => $this->voter->id],
+        ]);
+
+        $this->actingAs(Participant::factory()->create())->get(route('boards.show', $this->board))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where("board.votes_used.{$this->voter->id}", 2));
     }
 }

@@ -49,12 +49,12 @@ export function phaseRules(phase) {
 
 /** Full class strings (kept literal so Tailwind can see them). */
 export const ZONE_COLORS = {
-    green: { zone: 'bg-emerald-50/70 border-emerald-200', title: 'text-emerald-900', dot: 'bg-emerald-400', card: 'bg-emerald-200', cardBorder: 'border-emerald-300' },
-    pink: { zone: 'bg-rose-50/70 border-rose-200', title: 'text-rose-900', dot: 'bg-rose-400', card: 'bg-rose-200', cardBorder: 'border-rose-300' },
-    blue: { zone: 'bg-sky-50/70 border-sky-200', title: 'text-sky-900', dot: 'bg-sky-400', card: 'bg-sky-200', cardBorder: 'border-sky-300' },
-    yellow: { zone: 'bg-amber-50/70 border-amber-200', title: 'text-amber-900', dot: 'bg-amber-400', card: 'bg-amber-200', cardBorder: 'border-amber-300' },
-    purple: { zone: 'bg-violet-50/70 border-violet-200', title: 'text-violet-900', dot: 'bg-violet-400', card: 'bg-violet-200', cardBorder: 'border-violet-300' },
-    orange: { zone: 'bg-orange-50/70 border-orange-200', title: 'text-orange-900', dot: 'bg-orange-400', card: 'bg-orange-200', cardBorder: 'border-orange-300' },
+    green: { zone: 'bg-emerald-50/70 border-emerald-200', title: 'text-emerald-900', dot: 'bg-emerald-400', card: 'bg-emerald-200', cardBorder: 'border-emerald-300', fade: 'from-emerald-200' },
+    pink: { zone: 'bg-rose-50/70 border-rose-200', title: 'text-rose-900', dot: 'bg-rose-400', card: 'bg-rose-200', cardBorder: 'border-rose-300', fade: 'from-rose-200' },
+    blue: { zone: 'bg-sky-50/70 border-sky-200', title: 'text-sky-900', dot: 'bg-sky-400', card: 'bg-sky-200', cardBorder: 'border-sky-300', fade: 'from-sky-200' },
+    yellow: { zone: 'bg-amber-50/70 border-amber-200', title: 'text-amber-900', dot: 'bg-amber-400', card: 'bg-amber-200', cardBorder: 'border-amber-300', fade: 'from-amber-200' },
+    purple: { zone: 'bg-violet-50/70 border-violet-200', title: 'text-violet-900', dot: 'bg-violet-400', card: 'bg-violet-200', cardBorder: 'border-violet-300', fade: 'from-violet-200' },
+    orange: { zone: 'bg-orange-50/70 border-orange-200', title: 'text-orange-900', dot: 'bg-orange-400', card: 'bg-orange-200', cardBorder: 'border-orange-300', fade: 'from-orange-200' },
 };
 
 export function zoneColor(color) {

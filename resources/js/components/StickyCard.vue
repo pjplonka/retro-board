@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { CARD_HEIGHT, CARD_WIDTH } from '../lib/board';
 
 const props = defineProps({
@@ -34,6 +34,49 @@ function textSizeClass(content) {
 }
 const textarea = ref(null);
 let finished = false;
+
+/**
+ * Text that does not fit on the card is cut off; hovering such a card for a moment
+ * grows it to show everything (on top of its neighbours) until the pointer leaves.
+ */
+const textElement = ref(null);
+const overflowing = ref(false);
+const hovered = ref(false);
+let hoverTimeout = null;
+let resizeObserver = null;
+
+function measureOverflow() {
+    const element = textElement.value;
+    overflowing.value = !!element && element.scrollHeight > element.clientHeight + 1;
+}
+
+const expanded = computed(() => hovered.value && overflowing.value && !props.lifted && !props.editing);
+
+function onPointerEnter() {
+    clearTimeout(hoverTimeout);
+    hoverTimeout = setTimeout(() => (hovered.value = true), 250);
+}
+
+function onPointerLeave() {
+    clearTimeout(hoverTimeout);
+    hovered.value = false;
+}
+
+watch(textElement, (element, previous) => {
+    resizeObserver ??= new ResizeObserver(() => !expanded.value && measureOverflow());
+    if (previous) {
+        resizeObserver.unobserve(previous);
+    }
+    if (element) {
+        resizeObserver.observe(element);
+        measureOverflow();
+    }
+});
+watch(() => props.card.text, () => nextTick(measureOverflow));
+onBeforeUnmount(() => {
+    clearTimeout(hoverTimeout);
+    resizeObserver?.disconnect();
+});
 
 async function focusEditor() {
     finished = false;
@@ -74,14 +117,16 @@ function onKeydown(event) {
         :class="[
             'group absolute flex touch-none flex-col rounded-sm border p-3 text-slate-800 select-none',
             card.is_face_down ? 'border-slate-300 bg-slate-200' : [colors.card, colors.cardBorder],
-            lifted ? 'z-30 scale-105 rotate-[-1.5deg] shadow-xl shadow-slate-900/20' : 'z-10 shadow-md shadow-slate-900/10',
+            lifted ? 'z-30 scale-105 rotate-[-1.5deg] shadow-xl shadow-slate-900/20' : expanded ? 'z-40 shadow-xl shadow-slate-900/20' : 'z-10 shadow-md shadow-slate-900/10',
             lockedByName ? 'ring-2 ring-indigo-400 ring-offset-1' : '',
             highlighted ? 'ring-4 ring-indigo-400/60' : '',
             emphasized ? 'ring-4 ring-amber-400' : '',
             draggable && !editing ? 'cursor-grab active:cursor-grabbing' : '',
             'transition-[transform,box-shadow] duration-100',
         ]"
-        :style="{ left: `${left}px`, top: `${top}px`, width: `${CARD_WIDTH}px`, height: `${CARD_HEIGHT}px` }"
+        :style="{ left: `${left}px`, top: `${top}px`, width: `${CARD_WIDTH}px`, height: expanded ? 'auto' : `${CARD_HEIGHT}px`, minHeight: `${CARD_HEIGHT}px` }"
+        @pointerenter="onPointerEnter"
+        @pointerleave="onPointerLeave"
         @pointerdown="!editing && emit('grab', $event)"
         @dblclick.stop="canEdit && !editing && emit('edit')"
     >
@@ -111,10 +156,25 @@ function onKeydown(event) {
         </template>
 
         <template v-else>
-            <p :class="['flex-1 overflow-hidden break-words whitespace-pre-wrap', textSizeClass(card.text)]" :title="card.text">{{ card.text }}</p>
+            <div class="relative flex min-h-0 flex-1 flex-col">
+                <p ref="textElement" :class="['flex-1 overflow-hidden break-words whitespace-pre-wrap', textSizeClass(card.text)]">{{ card.text }}</p>
+                <span
+                    v-if="overflowing && !expanded"
+                    :class="['pointer-events-none absolute inset-x-0 bottom-0 h-5 bg-gradient-to-t to-transparent text-right text-[11px] leading-5 font-semibold text-slate-600', colors.fade]"
+                    title="Najedź, żeby zobaczyć całość"
+                    >…</span
+                >
+            </div>
             <slot name="footer" />
         </template>
 
+        <span
+            v-if="card.carried_over && !editing"
+            class="absolute -top-2 right-5 rounded-full bg-sky-600 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow"
+            title="Temat odłożony na poprzednim retro"
+        >
+            ↪ z poprzedniego retro
+        </span>
         <span
             v-if="card.is_mine && !editing"
             class="absolute -top-2 -left-2 rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-white shadow"
@@ -134,7 +194,7 @@ function onKeydown(event) {
         </button>
         <span
             v-if="lockedByName"
-            class="absolute -bottom-3 left-2 rounded-full bg-indigo-500 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-white shadow"
+            class="absolute -bottom-3 left-2 max-w-[160px] truncate rounded-full bg-indigo-500 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-white shadow"
         >
             {{ lockedByName }} przesuwa
         </span>

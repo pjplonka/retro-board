@@ -35,6 +35,7 @@ import {
 } from '../../lib/board';
 import { boardAction } from '../../lib/actions';
 import { http } from '../../lib/http';
+import { isMuted, playChime } from '../../lib/sound';
 
 const props = defineProps({
     board: { type: Object, required: true },
@@ -54,12 +55,15 @@ const me = computed(() => page.props.participant);
 const cards = ref([]);
 const clusters = ref([]);
 const myVotes = ref({ cards: {}, clusters: {} });
+/** participant id => votes spent, during Voting (counts only, never targets). */
+const votesUsedBy = ref({});
 watch(
     () => props.board,
     (board) => {
         cards.value = board.cards.map((card) => ({ ...card }));
         clusters.value = board.clusters.map((cluster) => ({ ...cluster }));
         myVotes.value = board.my_votes;
+        votesUsedBy.value = { ...(board.votes_used ?? {}) };
     },
     { immediate: true },
 );
@@ -271,6 +275,7 @@ onMounted(() => {
             }
         })
         .listen('.board.changed', reloadBoard)
+        .listen('.votes.counted', ({ participant_id, votes_used }) => (votesUsedBy.value[participant_id] = votes_used))
         .listenForWhisper('cursor', ({ id, x, y }) => (cursors[id] = { x, y }))
         .listenForWhisper('drag', ({ kind, id, left, top, by }) => (remoteDrags[`${kind}:${id}`] = { left, top, by }))
         .listenForWhisper('drop', ({ kind, id }) => delete remoteDrags[`${kind}:${id}`]);
@@ -478,6 +483,26 @@ function ungroup(cluster) {
 const votesUsed = computed(() => [...Object.values(myVotes.value.cards), ...Object.values(myVotes.value.clusters)].reduce((sum, count) => sum + count, 0));
 const votesLeft = computed(() => props.board.votes_per_participant - votesUsed.value);
 
+/** For the facilitator: which of the people present have spent all their votes. */
+const votingProgress = computed(() => {
+    const usedBy = { ...votesUsedBy.value, [me.value.id]: votesUsed.value };
+    const done = members.value.filter((member) => (usedBy[member.id] ?? 0) >= props.board.votes_per_participant);
+    const pending = members.value.filter((member) => !done.includes(member));
+    return { done: done.length, total: members.value.length, pending, allDone: members.value.length > 0 && pending.length === 0 };
+});
+
+watch(
+    () => rules.value.canVote && isFacilitator.value && votingProgress.value.allDone,
+    (everyoneVoted, before) => {
+        if (everyoneVoted && before === false) {
+            flash('Wszyscy obecni oddali już wszystkie głosy. Możesz przejść do dyskusji.');
+            if (!isMuted()) {
+                playChime();
+            }
+        }
+    },
+);
+
 /** A cluster, or a card that is not in a cluster, is what votes are given to. */
 function isVotable(card) {
     return !card.cluster_id && !card.is_face_down;
@@ -634,6 +659,17 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                 </span>
                 <strong>zostało {{ votesLeft }}</strong>
             </div>
+            <div
+                v-if="rules.canVote && isFacilitator"
+                :class="[
+                    'flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium',
+                    votingProgress.allDone ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-700',
+                ]"
+                :title="votingProgress.pending.length ? `Jeszcze głosują: ${votingProgress.pending.map((member) => member.name).join(', ')}` : 'Wszyscy obecni skończyli głosować'"
+            >
+                <template v-if="votingProgress.allDone">✓ Wszyscy zagłosowali</template>
+                <template v-else>Skończyło: {{ votingProgress.done }}/{{ votingProgress.total }}</template>
+            </div>
         </BoardToolbar>
 
         <div v-if="rules.isReadOnly" class="shrink-0 bg-slate-800 px-4 py-1.5 text-center text-sm text-slate-100">
@@ -765,7 +801,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                         <path d="M1 1l6.5 15 2.2-6.3L16 7.5z" :fill="cursorColor(Number(participantId))" stroke="white" stroke-width="1.2" />
                     </svg>
                     <span
-                        class="ml-3 rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-white"
+                        class="ml-3 block max-w-40 truncate rounded-full px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-white"
                         :style="{ backgroundColor: cursorColor(Number(participantId)) }"
                     >
                         {{ memberName(Number(participantId)) }}

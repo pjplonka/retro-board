@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['zone_id', 'title', 'x', 'y'])]
+#[Fillable(['zone_id', 'title', 'x', 'y', 'concluded_at', 'deferred_at'])]
 class Cluster extends Model
 {
     /** @use HasFactory<ClusterFactory> */
@@ -30,6 +30,17 @@ class Cluster extends Model
      * Space kept between a cluster and the cards it pushes out of its way.
      */
     private const CLEARANCE = 16;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'concluded_at' => 'datetime',
+            'deferred_at' => 'datetime',
+        ];
+    }
 
     public static function heightFor(int $cardCount): int
     {

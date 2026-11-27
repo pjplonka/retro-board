@@ -21,7 +21,7 @@ class RetroSummary
     /**
      * Clusters and free-standing cards, most voted first.
      *
-     * @return Collection<int, array{type: string, id: int, title: string, zone: string, votes: int, cards: list<string>}>
+     * @return Collection<int, array{type: string, id: int, title: string, zone: string, votes: int, concluded: bool, deferred: bool, cards: list<string>}>
      */
     public function rankedTopics(): Collection
     {
@@ -39,6 +39,8 @@ class RetroSummary
                 'title' => $cluster->title !== '' ? $cluster->title : ($cards[0] ?? 'Bez tytułu'),
                 'zone' => $zoneNames[$cluster->zone_id] ?? '',
                 'votes' => $totals['clusters']->{$cluster->id} ?? 0,
+                'concluded' => $cluster->concluded_at !== null,
+                'deferred' => $cluster->deferred_at !== null,
                 'cards' => $cards,
             ];
         });
@@ -50,6 +52,8 @@ class RetroSummary
             'title' => $card->text,
             'zone' => $zoneNames[$card->zone_id] ?? '',
             'votes' => $totals['cards']->{$card->id} ?? 0,
+            'concluded' => $card->concluded_at !== null,
+            'deferred' => $card->deferred_at !== null,
             'cards' => [],
         ]);
 
@@ -70,7 +74,7 @@ class RetroSummary
         ];
 
         foreach ($this->rankedTopics() as $index => $topic) {
-            $lines[] = sprintf('%d. **%s** — %s (%s)', $index + 1, $this->inline($topic['title']), $this->votesLabel($topic['votes']), $topic['zone']);
+            $lines[] = sprintf('%d. **%s** — %s (%s)%s', $index + 1, $this->inline($topic['title']), $this->votesLabel($topic['votes']), $topic['zone'], $this->outcomeLabel($topic));
 
             foreach ($topic['cards'] as $text) {
                 $lines[] = '    - '.$this->inline($text);
@@ -107,6 +111,18 @@ class RetroSummary
             $item->cluster_id !== null => $topicTitles["cluster:{$item->cluster_id}"] ?? null,
             $item->card_id !== null => $topicTitles["card:{$item->card_id}"] ?? null,
             default => null,
+        };
+    }
+
+    /**
+     * @param  array{concluded: bool, deferred: bool}  $topic
+     */
+    private function outcomeLabel(array $topic): string
+    {
+        return match (true) {
+            $topic['concluded'] => ' ✓ omówiony',
+            $topic['deferred'] => ' ↪ na następne retro',
+            default => '',
         };
     }
 

@@ -40,6 +40,16 @@ function isDiscussed(topic) {
     return discussed.value?.type === topic.type && discussed.value?.id === topic.id;
 }
 
+const concludedCount = computed(() => topics.value.filter((topic) => topic.concluded).length);
+const deferredCount = computed(() => topics.value.filter((topic) => topic.deferred).length);
+
+/** outcome: 'concluded', 'deferred', or null to reopen the topic. */
+function setOutcome(topic, outcome) {
+    boardAction('put', `/boards/${props.board.id}/topic-outcomes`, { type: topic.type, id: topic.id, outcome }, fail);
+}
+
+const isClosedOff = (topic) => topic.concluded || topic.deferred;
+
 function topicTitle(type, id) {
     return topics.value.find((topic) => topic.type === type && topic.id === id)?.title ?? null;
 }
@@ -183,7 +193,12 @@ async function copyMarkdown() {
 
         <section v-if="activeTab === 'topics'" class="min-h-0 flex-1 overflow-y-auto px-5 py-5" role="tabpanel">
             <header class="mb-3">
-                <h2 class="text-lg font-semibold text-slate-900">Tematy według głosów</h2>
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-900">Tematy według głosów</h2>
+                    <span v-if="topics.length" class="text-sm font-medium text-slate-700">
+                        Omówione: {{ concludedCount }}/{{ topics.length }}<template v-if="deferredCount"> · odłożone: {{ deferredCount }}</template>
+                    </span>
+                </div>
                 <p v-if="isFacilitator && canManageActionItems" class="mt-0.5 text-sm text-slate-500">Kliknij temat, aby oznaczyć go jako omawiany teraz.</p>
                 <p v-else class="mt-0.5 text-sm text-slate-500">Kliknij temat, aby pokazać go na tablicy.</p>
             </header>
@@ -193,26 +208,36 @@ async function copyMarkdown() {
                     <button
                         type="button"
                         :class="[
-                            'flex w-full items-center gap-3 rounded-xl border bg-white px-3.5 py-3 text-left shadow-sm transition',
-                            isDiscussed(topic) ? 'border-amber-400 ring-2 ring-amber-300' : 'border-slate-200 hover:border-indigo-300 hover:shadow',
+                            'flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left shadow-sm transition',
+                            isDiscussed(topic) ? 'border-amber-400 bg-white ring-2 ring-amber-300' : 'border-slate-200 hover:border-indigo-300 hover:shadow',
+                            isClosedOff(topic) && !isDiscussed(topic) ? 'bg-slate-100 opacity-70' : 'bg-white',
                         ]"
                         @click="selectTopic(topic)"
                     >
                         <span
                             :class="[
                                 'grid size-8 shrink-0 place-items-center rounded-full text-sm font-bold',
-                                isDiscussed(topic) ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600',
+                                isDiscussed(topic)
+                                    ? 'bg-amber-400 text-amber-950'
+                                    : topic.concluded
+                                      ? 'bg-emerald-500 text-white'
+                                      : topic.deferred
+                                        ? 'bg-sky-500 text-white'
+                                        : 'bg-slate-100 text-slate-600',
                             ]"
+                            :title="topic.concluded ? 'Omówiony' : topic.deferred ? 'Na następne retro' : null"
                         >
-                            {{ index + 1 }}
+                            {{ topic.concluded ? '✓' : topic.deferred ? '↪' : index + 1 }}
                         </span>
                         <span class="min-w-0 flex-1">
-                            <span class="line-clamp-2 text-[15px] leading-snug font-medium text-slate-900">{{ topic.title }}</span>
+                            <span :class="['line-clamp-2 text-[15px] leading-snug font-medium', topic.concluded ? 'text-slate-500 line-through decoration-slate-400' : 'text-slate-900']">{{ topic.title }}</span>
                             <span class="mt-0.5 flex items-center gap-2 text-sm text-slate-500">
                                 {{ topic.type === 'cluster' ? `Klaster · ${cardsLabel(topic.card_count)}` : 'Karteczka' }}
                                 <span v-if="isDiscussed(topic)" class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
                                     Omawiany teraz
                                 </span>
+                                <span v-else-if="topic.concluded" class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">Omówiony</span>
+                                <span v-else-if="topic.deferred" class="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">Na następne retro</span>
                             </span>
                         </span>
                         <span
@@ -226,17 +251,42 @@ async function copyMarkdown() {
                             <span class="text-[10px] font-medium uppercase">{{ votesWord(topic.votes) }}</span>
                         </span>
                     </button>
-                    <button
+                    <div
                         v-if="canManageActionItems"
-                        type="button"
-                        :class="[
-                            'mt-1 ml-11 rounded-md px-2.5 py-1 text-sm font-medium text-indigo-700 hover:bg-indigo-50',
-                            isDiscussed(topic) ? 'inline-flex' : 'hidden group-focus-within:inline-flex group-hover:inline-flex',
-                        ]"
-                        @click="addActionFor(topic)"
+                        :class="['mt-1 ml-9 flex-wrap gap-1', isDiscussed(topic) ? 'flex' : 'hidden group-focus-within:flex group-hover:flex']"
                     >
-                        + Akcja do tego tematu
-                    </button>
+                        <button type="button" class="rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap text-indigo-700 hover:bg-indigo-50" @click="addActionFor(topic)">
+                            + Akcja do tego tematu
+                        </button>
+                        <template v-if="isFacilitator">
+                            <button
+                                v-if="isClosedOff(topic)"
+                                type="button"
+                                class="rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap text-slate-500 hover:bg-slate-100"
+                                @click="setOutcome(topic, null)"
+                            >
+                                ↺ Przywróć do omówienia
+                            </button>
+                            <template v-else>
+                                <button
+                                    type="button"
+                                    class="rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap text-emerald-700 hover:bg-emerald-50"
+                                    :title="isDiscussed(topic) ? 'Oznacz jako omówiony i przejdź do następnego tematu' : 'Oznacz jako omówiony'"
+                                    @click="setOutcome(topic, 'concluded')"
+                                >
+                                    ✓ Omówione
+                                </button>
+                                <button
+                                    type="button"
+                                    class="rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap text-sky-700 hover:bg-sky-50"
+                                    title="Nie zdążyliśmy: temat trafi na następną tablicę"
+                                    @click="setOutcome(topic, 'deferred')"
+                                >
+                                    ↪ Na następne retro
+                                </button>
+                            </template>
+                        </template>
+                    </div>
                 </li>
             </ol>
         </section>

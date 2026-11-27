@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['zone_id', 'cluster_id', 'author_id', 'text', 'x', 'y', 'locked_by_id', 'locked_at'])]
+#[Fillable(['zone_id', 'cluster_id', 'author_id', 'text', 'x', 'y', 'locked_by_id', 'locked_at', 'concluded_at', 'deferred_at', 'carried_over'])]
 class Card extends Model
 {
     /** @use HasFactory<CardFactory> */
@@ -35,6 +35,9 @@ class Card extends Model
     {
         return [
             'locked_at' => 'datetime',
+            'concluded_at' => 'datetime',
+            'deferred_at' => 'datetime',
+            'carried_over' => 'boolean',
         ];
     }
 

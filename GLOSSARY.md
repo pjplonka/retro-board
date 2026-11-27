@@ -28,6 +28,18 @@ _Avoid_: Group, stack, pile, theme
 A cluster, or a card that is not in a cluster: the thing participants vote on and the team discusses.
 _Avoid_: Item, subject, temat
 
+**Concluded topic**:
+A topic the team has finished talking through in the Discussion phase; the facilitator can reopen it.
+_Avoid_: Done, closed, resolved, omówiony
+
+**Deferred topic**:
+A topic the team ran out of time for in the Discussion phase and agreed to discuss at the next retrospective.
+_Avoid_: Postponed, parked, backlog, odłożony
+
+**Carried-over card**:
+A card on a new board that brings back a deferred topic from an earlier board; everyone can read it from the start.
+_Avoid_: Copied card, imported card
+
 **Vote**:
 A single unit of a participant's limited vote budget, given to a topic.
 _Avoid_: Dot, point, like

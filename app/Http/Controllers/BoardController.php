@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\BoardTemplate;
 use App\Http\Resources\BoardResource;
 use App\Models\Board;
+use App\Support\RetroSummary;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,16 @@ class BoardController extends Controller
                 ]),
             'templates' => BoardTemplate::options(),
             'showArchived' => $showArchived,
+            'carryOverSources' => Board::query()
+                ->withPendingDeferredTopics()
+                ->latest()
+                ->limit(5)
+                ->get()
+                ->map(fn (Board $board) => [
+                    'id' => $board->id,
+                    'name' => $board->name,
+                    'deferred_topics' => (new RetroSummary($board))->rankedTopics()->where('deferred', true)->pluck('title')->values(),
+                ]),
         ]);
     }
 
@@ -42,13 +53,18 @@ class BoardController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'template' => ['required', Rule::enum(BoardTemplate::class)],
+            'carry_over_from' => ['nullable', 'string', Rule::exists('boards', 'id')],
         ]);
 
-        $board = DB::transaction(function () use ($validated) {
+        $board = DB::transaction(function () use ($validated, $request) {
             $board = Board::create(['name' => $validated['name']]);
 
             foreach (BoardTemplate::from($validated['template'])->zones() as $position => $zone) {
                 $board->zones()->create([...$zone, 'position' => $position]);
+            }
+
+            if (isset($validated['carry_over_from'])) {
+                $board->carryOverDeferredTopicsFrom(Board::findOrFail($validated['carry_over_from']), $request->user());
             }
 
             return $board;

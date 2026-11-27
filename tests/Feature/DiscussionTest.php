@@ -8,6 +8,7 @@ use App\Models\Card;
 use App\Models\Cluster;
 use App\Models\Participant;
 use App\Models\Zone;
+use App\Support\RetroSummary;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
@@ -141,5 +142,81 @@ class DiscussionTest extends TestCase
 
         $this->actingAs($participant)->delete(route('boards.unarchive', $this->board));
         $this->assertNull($this->board->fresh()->archived_at);
+    }
+
+    public function test_concluding_the_discussed_topic_moves_on_to_the_most_voted_open_topic(): void
+    {
+        $first = Card::factory()->for($this->board)->for($this->zone)->create(['text' => 'Deploy']);
+        $second = Card::factory()->for($this->board)->for($this->zone)->create(['text' => 'Testy']);
+        $third = Card::factory()->for($this->board)->for($this->zone)->create(['text' => 'Kawa']);
+        $this->vote(['card_id' => $first->id], 3);
+        $this->vote(['card_id' => $second->id], 2);
+        $this->vote(['card_id' => $third->id], 1);
+        $second->update(['concluded_at' => now()]);
+        $this->board->update(['discussed_type' => 'card', 'discussed_id' => $first->id]);
+
+        $this->actingAs($this->facilitator)
+            ->put(route('topic-outcomes.update', $this->board), ['type' => 'card', 'id' => $first->id, 'outcome' => 'concluded'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNotNull($first->fresh()->concluded_at);
+        $this->assertSame($third->id, $this->board->fresh()->discussed_id);
+
+        $this->actingAs($this->facilitator)->get(route('boards.show', $this->board))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('board.ranked_topics.0.concluded', true)
+                ->where('board.ranked_topics.2.concluded', false));
+    }
+
+    public function test_a_concluded_topic_can_be_reopened_and_shows_in_the_summary(): void
+    {
+        $cluster = Cluster::factory()->for($this->board)->create(['zone_id' => $this->zone->id, 'title' => 'Problemy z CI', 'concluded_at' => now()]);
+        Card::factory()->for($this->board)->for($this->zone)->count(2)->create(['cluster_id' => $cluster->id]);
+
+        $this->assertStringContainsString('**Problemy z CI** — 0 głosów (Co poprawić) ✓ omówiony', (new RetroSummary($this->board))->toMarkdown());
+
+        $this->actingAs($this->facilitator)
+            ->put(route('topic-outcomes.update', $this->board), ['type' => 'cluster', 'id' => $cluster->id, 'outcome' => null]);
+
+        $this->assertNull($cluster->fresh()->concluded_at);
+    }
+
+    public function test_only_the_facilitator_concludes_topics(): void
+    {
+        $card = Card::factory()->for($this->board)->for($this->zone)->create();
+
+        $this->actingAs(Participant::factory()->create())
+            ->put(route('topic-outcomes.update', $this->board), ['type' => 'card', 'id' => $card->id, 'outcome' => 'concluded'])
+            ->assertForbidden();
+
+        $this->assertNull($card->fresh()->concluded_at);
+    }
+
+    public function test_a_deferred_topic_is_skipped_when_moving_on_and_marked_in_the_summary(): void
+    {
+        $first = Card::factory()->for($this->board)->for($this->zone)->create(['text' => 'Deploy']);
+        $second = Card::factory()->for($this->board)->for($this->zone)->create(['text' => 'Testy']);
+        $this->vote(['card_id' => $first->id], 2);
+        $this->vote(['card_id' => $second->id], 1);
+        $this->board->update(['discussed_type' => 'card', 'discussed_id' => $first->id]);
+
+        $this->actingAs($this->facilitator)
+            ->put(route('topic-outcomes.update', $this->board), ['type' => 'card', 'id' => $first->id, 'outcome' => 'deferred'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNotNull($first->fresh()->deferred_at);
+        $this->assertSame($second->id, $this->board->fresh()->discussed_id);
+        $this->assertStringContainsString('**Deploy** — 2 głosy (Co poprawić) ↪ na następne retro', (new RetroSummary($this->board->fresh()))->toMarkdown());
+    }
+
+    public function test_a_topic_is_either_concluded_or_deferred_never_both(): void
+    {
+        $card = Card::factory()->for($this->board)->for($this->zone)->create(['deferred_at' => now()]);
+
+        $this->actingAs($this->facilitator)
+            ->put(route('topic-outcomes.update', $this->board), ['type' => 'card', 'id' => $card->id, 'outcome' => 'concluded']);
+
+        $this->assertNotNull($card->fresh()->concluded_at);
+        $this->assertNull($card->fresh()->deferred_at);
     }
 }

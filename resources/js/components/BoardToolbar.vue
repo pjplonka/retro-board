@@ -144,7 +144,7 @@ function setVotes(event) {
                         class="absolute top-full right-0 z-50 mt-1 min-w-44 rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
                     >
                         <li v-for="member in handOverCandidates" :key="member.id">
-                            <button type="button" class="w-full px-3 py-1.5 text-left hover:bg-slate-50" @click="handOver(member)">
+                            <button type="button" class="w-full max-w-72 truncate px-3 py-1.5 text-left hover:bg-slate-50" @click="handOver(member)">
                                 {{ member.name }}
                             </button>
                         </li>
@@ -152,7 +152,7 @@ function setVotes(event) {
                 </template>
                 <template v-else>
                     <span v-if="board.facilitator" class="text-slate-600">
-                        Prowadzi: <strong class="font-medium text-slate-900">{{ board.facilitator.name }}</strong>
+                        Prowadzi: <strong class="inline-block max-w-48 truncate align-bottom font-medium text-slate-900">{{ board.facilitator.name }}</strong>
                         <span v-if="!facilitatorOnline" class="text-slate-400">(offline)</span>
                     </span>
                     <span v-else class="text-slate-500">Nikt nie prowadzi</span>

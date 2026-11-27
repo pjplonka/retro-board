@@ -62,6 +62,7 @@ class BoardResource extends JsonResource
                 'y' => $cluster->y,
             ])->values(),
             'my_votes' => $this->voteTally($this->viewer),
+            'votes_used' => $this->phase->allowsVoting() ? (object) $this->votesUsedByParticipant() : null,
             'vote_totals' => $this->phase->revealsVoteTotals() ? $this->voteTally() : null,
             'ranked_topics' => $this->phase->revealsVoteTotals()
                 ? (new RetroSummary($this->resource))->rankedTopics()->map(fn ($topic) => [
@@ -69,6 +70,8 @@ class BoardResource extends JsonResource
                     'id' => $topic['id'],
                     'title' => $topic['title'],
                     'votes' => $topic['votes'],
+                    'concluded' => $topic['concluded'],
+                    'deferred' => $topic['deferred'],
                     'card_count' => count($topic['cards']),
                 ])
                 : null,

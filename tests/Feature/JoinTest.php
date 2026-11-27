@@ -45,6 +45,14 @@ class JoinTest extends TestCase
         $this->post(route('join.store'), ['name' => ''])->assertSessionHasErrors('name');
     }
 
+    public function test_a_nickname_may_be_up_to_100_characters_long(): void
+    {
+        $this->post(route('join.store'), ['name' => str_repeat('a', 101)])->assertSessionHasErrors('name');
+
+        $this->post(route('join.store'), ['name' => str_repeat('a', 100)])->assertSessionHasNoErrors();
+        $this->assertSame(100, mb_strlen(Participant::sole()->name));
+    }
+
     public function test_the_join_page_knows_which_nicknames_are_taken_so_random_ones_do_not_repeat_them(): void
     {
         Participant::factory()->create(['name' => 'Zwinny Bóbr']);

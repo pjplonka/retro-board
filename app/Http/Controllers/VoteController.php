@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\VotesCounted;
 use App\Models\Board;
 use App\Models\Card;
+use App\Models\Participant;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -12,8 +14,9 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Votes are spent on clusters, or on cards that are not in a cluster. A participant may put
- * several of their votes on the same target. Votes are not broadcast: nobody sees anyone
- * else's votes until the board moves on to discussion.
+ * several of their votes on the same target. What someone voted for is not broadcast: nobody
+ * sees anyone else's votes until the board moves on to discussion. Only how many votes each
+ * participant has used is shared, so the facilitator knows when everyone is done.
  */
 class VoteController extends Controller
 {
@@ -29,6 +32,7 @@ class VoteController extends Controller
         }
 
         $board->votes()->create([...$target, 'participant_id' => $participant->id]);
+        $this->broadcastVotesUsed($board, $participant);
 
         return response()->json(['my_votes' => $board->voteTally($participant)], Response::HTTP_CREATED);
     }
@@ -44,8 +48,16 @@ class VoteController extends Controller
         $participant = $request->user();
 
         $board->votes()->where('participant_id', $participant->id)->where($target)->first()?->delete();
+        $this->broadcastVotesUsed($board, $participant);
 
         return response()->json(['my_votes' => $board->voteTally($participant)]);
+    }
+
+    private function broadcastVotesUsed(Board $board, Participant $participant): void
+    {
+        $votesUsed = $board->votes()->where('participant_id', $participant->id)->count();
+
+        broadcast(new VotesCounted($board, $participant->id, $votesUsed))->toOthers();
     }
 
     /**

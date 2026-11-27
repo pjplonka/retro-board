@@ -26,7 +26,7 @@ class JoinController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:40'],
+            'name' => ['required', 'string', 'max:100'],
         ]);
 
         $participant = $request->user();
