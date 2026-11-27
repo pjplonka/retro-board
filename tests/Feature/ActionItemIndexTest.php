@@ -15,9 +15,10 @@ class ActionItemIndexTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_action_items_of_all_boards_are_listed_grouped_by_board_newest_first(): void
+    public function test_action_items_of_active_boards_are_listed_grouped_by_board_newest_first(): void
     {
-        $older = Board::factory()->create(['name' => 'Retro sprint 5', 'created_at' => now()->subWeeks(2), 'archived_at' => now()]);
+        $archived = Board::factory()->create(['name' => 'Retro sprint 4', 'created_at' => now()->subWeeks(3), 'archived_at' => now()]);
+        $older = Board::factory()->create(['name' => 'Retro sprint 5', 'created_at' => now()->subWeeks(2)]);
         $newer = Board::factory()->create(['name' => 'Retro sprint 6', 'created_at' => now()->subWeek()]);
         Board::factory()->create(['name' => 'Bez akcji']);
 
@@ -25,6 +26,7 @@ class ActionItemIndexTest extends TestCase
         $cluster = Cluster::factory()->for($newer)->create(['zone_id' => $zone->id, 'title' => 'Problemy z CI']);
         $card = Card::factory()->for($newer)->for($zone)->create(['text' => 'Za dużo spotkań']);
 
+        $archived->actionItems()->create(['text' => 'Stara akcja', 'owner' => 'Ola']);
         $older->actionItems()->create(['text' => 'Spisać onboarding', 'owner' => 'Ola']);
         $newer->actionItems()->create(['text' => 'Cache w CI', 'owner' => 'Ania', 'cluster_id' => $cluster->id]);
         $newer->actionItems()->create(['text' => 'Skrócić daily', 'owner' => '', 'card_id' => $card->id]);
@@ -38,7 +40,6 @@ class ActionItemIndexTest extends TestCase
                 ->where('boards.0.action_items.0.text', 'Cache w CI')
                 ->where('boards.0.action_items.0.topic', 'Problemy z CI')
                 ->where('boards.0.action_items.1.topic', 'Za dużo spotkań')
-                ->where('boards.1.name', 'Retro sprint 5')
-                ->where('boards.1.archived', true));
+                ->where('boards.1.name', 'Retro sprint 5'));
     }
 }

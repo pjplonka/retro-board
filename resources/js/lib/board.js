@@ -4,15 +4,40 @@ export const ZONE_GAP = 24;
 export const CANVAS_PADDING = 24;
 export const ZONE_HEADER_HEIGHT = 88;
 export const CARD_WIDTH = 180;
+/** Smallest card; also the size of a new, empty card. */
 export const CARD_HEIGHT = 120;
+export const CARD_MAX_HEIGHT = 200;
 export const MIN_ZONE_HEIGHT = 720;
 export const CLUSTER_PADDING = 12;
 export const CLUSTER_TITLE_HEIGHT = 40;
 export const CLUSTER_CARD_GAP = 10;
 export const CLUSTER_WIDTH = CARD_WIDTH + 2 * CLUSTER_PADDING;
 
-export function clusterHeight(cardCount) {
-    return CLUSTER_TITLE_HEIGHT + cardCount * (CARD_HEIGHT + CLUSTER_CARD_GAP) - CLUSTER_CARD_GAP + CLUSTER_PADDING;
+const CARD_CHARS_PER_LINE = 19;
+const CARD_LINE_HEIGHT = 19.25;
+/** Padding plus room for the footer (vote control) below the text. */
+const CARD_CHROME_HEIGHT = 52;
+
+/**
+ * A card grows with its text from CARD_HEIGHT up to CARD_MAX_HEIGHT; longer texts are cut off
+ * and expanded on demand. Must match App\Models\Card::heightFor().
+ */
+export function cardHeight(text) {
+    const lines = (text ?? '')
+        .split(/\r\n|\r|\n/)
+        .reduce((sum, paragraph) => sum + Math.max(1, Math.ceil([...paragraph].length / CARD_CHARS_PER_LINE)), 0);
+    return Math.min(CARD_MAX_HEIGHT, Math.max(CARD_HEIGHT, Math.ceil(CARD_CHROME_HEIGHT + lines * CARD_LINE_HEIGHT)));
+}
+
+/** Height of a card on the board; face-down cards come with their height from the server. */
+export function cardHeightOf(card) {
+    return card.text != null ? cardHeight(card.text) : (card.height ?? CARD_HEIGHT);
+}
+
+/** Height of a cluster stacking the given cards. Must match App\Models\Cluster::heightFor(). */
+export function clusterHeight(cards) {
+    const stacked = cards.reduce((sum, card) => sum + cardHeightOf(card) + CLUSTER_CARD_GAP, 0);
+    return CLUSTER_TITLE_HEIGHT + stacked - (cards.length ? CLUSTER_CARD_GAP : 0) + CLUSTER_PADDING;
 }
 
 export function contains(rect, point) {

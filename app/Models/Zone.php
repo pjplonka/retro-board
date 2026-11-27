@@ -28,25 +28,26 @@ class Zone extends Model
     private const SPACING = 16;
 
     /**
-     * The first spot (two columns, top to bottom) not covered by a free card or a cluster.
+     * The first spot (two columns, top to bottom) where a card of the given height
+     * fits without touching a free card or a cluster.
      *
      * @return array{x: int, y: int}
      */
-    public function firstFreeSpot(): array
+    public function firstFreeSpot(int $height = Card::MIN_HEIGHT): array
     {
-        $obstacles = $this->cards()->whereNull('cluster_id')->get(['x', 'y'])
-            ->map(fn (Card $card) => [$card->x, $card->y, Card::WIDTH, Card::HEIGHT])
-            ->concat(Cluster::query()->where('zone_id', $this->id)->withCount('cards')->get()
-                ->map(fn (Cluster $cluster) => [$cluster->x, $cluster->y, Cluster::WIDTH, Cluster::heightFor($cluster->cards_count)]));
+        $obstacles = $this->cards()->whereNull('cluster_id')->get(['x', 'y', 'text'])
+            ->map(fn (Card $card) => [$card->x, $card->y, Card::WIDTH, $card->height()])
+            ->concat(Cluster::query()->where('zone_id', $this->id)->with('cards:id,cluster_id,text')->get()
+                ->map(fn (Cluster $cluster) => [$cluster->x, $cluster->y, Cluster::WIDTH, Cluster::heightFor($cluster->cards)]));
 
         $columns = [self::SPACING, self::WIDTH - Card::WIDTH - self::SPACING];
 
-        for ($y = self::SPACING; ; $y += Card::HEIGHT + self::SPACING + 4) {
+        for ($y = self::SPACING; ; $y += 4) {
             foreach ($columns as $x) {
                 $covered = $obstacles->contains(fn (array $obstacle) => $x < $obstacle[0] + $obstacle[2]
                     && $x + Card::WIDTH > $obstacle[0]
-                    && $y < $obstacle[1] + $obstacle[3]
-                    && $y + Card::HEIGHT > $obstacle[1]);
+                    && $y < $obstacle[1] + $obstacle[3] + self::SPACING
+                    && $y + $height + self::SPACING > $obstacle[1]);
 
                 if (! $covered) {
                     return ['x' => $x, 'y' => $y];

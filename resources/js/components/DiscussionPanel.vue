@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue';
 import { boardAction } from '../lib/actions';
+import { copyFromUrl } from '../lib/clipboard';
 
 const props = defineProps({
     board: { type: Object, required: true },
@@ -149,14 +150,19 @@ const exportUrl = computed(() => `/boards/${props.board.id}/export.md`);
 
 async function copyMarkdown() {
     try {
-        const response = await fetch(exportUrl.value, { credentials: 'same-origin' });
-        if (!response.ok) {
-            throw new Error();
-        }
-        await navigator.clipboard.writeText(await response.text());
+        await copyFromUrl(exportUrl.value);
         emit('flash', 'Podsumowanie skopiowane do schowka.');
     } catch {
         emit('flash', 'Nie udało się skopiować. Użyj „Pobierz .md”.');
+    }
+}
+
+async function copyForSlack() {
+    try {
+        await copyFromUrl(`/boards/${props.board.id}/action-items.slack.txt`);
+        emit('flash', 'Skopiowane. Wklej na Slacku (Ctrl+V).');
+    } catch {
+        emit('flash', 'Nie udało się skopiować.');
     }
 }
 </script>
@@ -292,7 +298,18 @@ async function copyMarkdown() {
         </section>
 
         <section v-else class="min-h-0 flex-1 overflow-y-auto px-5 py-5" role="tabpanel">
-            <h2 class="mb-3 text-lg font-semibold text-slate-900">Action Items</h2>
+            <div class="mb-3 flex items-center justify-between gap-3">
+                <h2 class="text-lg font-semibold text-slate-900">Action Items</h2>
+                <button
+                    v-if="board.action_items.length"
+                    type="button"
+                    class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                    title="Skopiuj listę akcji jako wiadomość na Slacka"
+                    @click="copyForSlack"
+                >
+                    💬 Kopiuj na Slacka
+                </button>
+            </div>
 
             <p v-if="board.action_items.length === 0" class="mb-4 rounded-lg border border-dashed border-slate-300 px-4 py-3 text-sm text-slate-500">
                 Jeszcze nic nie ustaliliście. Dopisz pierwszą akcję poniżej.

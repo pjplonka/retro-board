@@ -47,6 +47,7 @@ class CardResource extends JsonResource
             'y' => $this->y,
             'text' => $isFaceDown ? null : $this->text,
             'is_face_down' => $isFaceDown,
+            'height' => $this->height(),
             'is_mine' => $isMine,
             'carried_over' => $this->carried_over,
             'locked_by' => $this->activeLockHolderId(),

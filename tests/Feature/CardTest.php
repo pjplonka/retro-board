@@ -9,6 +9,7 @@ use App\Models\Participant;
 use App\Models\Zone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class CardTest extends TestCase
@@ -160,6 +161,42 @@ class CardTest extends TestCase
 
         $positions = Card::all()->map(fn (Card $card) => "{$card->x},{$card->y}");
         $this->assertCount(6, $positions->unique());
+    }
+
+    public function test_a_card_grows_with_its_text_up_to_a_maximum_height(): void
+    {
+        $this->assertSame(Card::MIN_HEIGHT, Card::heightFor('Krótko'));
+        $this->assertGreaterThan(Card::MIN_HEIGHT, Card::heightFor(str_repeat('słowo ', 20)));
+        $this->assertLessThan(Card::MAX_HEIGHT, Card::heightFor(str_repeat('słowo ', 20)));
+        $this->assertSame(Card::MAX_HEIGHT, Card::heightFor(str_repeat('a', 280)));
+        $this->assertGreaterThan(Card::heightFor('jedna linia'), Card::heightFor("a\nb\nc\nd\ne\nf"));
+    }
+
+    public function test_tall_cards_added_without_a_position_never_overlap(): void
+    {
+        foreach (range(1, 6) as $index) {
+            $this->actingAs($this->author)->postJson(route('cards.store', $this->board), ['zone_id' => $this->zone->id, 'text' => str_repeat("Długi tekst {$index} ", 15)]);
+        }
+
+        $cards = Card::all();
+        foreach ($cards as $card) {
+            foreach ($cards->where('id', '>', $card->id) as $other) {
+                $overlaps = $card->x < $other->x + Card::WIDTH && $other->x < $card->x + Card::WIDTH
+                    && $card->y < $other->y + $other->height() && $other->y < $card->y + $card->height();
+                $this->assertFalse($overlaps, "Cards {$card->id} and {$other->id} overlap");
+            }
+        }
+    }
+
+    public function test_others_get_the_height_of_a_face_down_card_so_the_layout_matches(): void
+    {
+        $card = $this->card(['text' => str_repeat('sekret ', 30)]);
+
+        $this->actingAs(Participant::factory()->create())->get(route('boards.show', $this->board))
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('board.cards.0.is_face_down', true)
+                ->where('board.cards.0.text', null)
+                ->where('board.cards.0.height', $card->height()));
     }
 
     private function card(array $attributes = []): Card

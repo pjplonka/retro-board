@@ -34,6 +34,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/boards/{board}', [BoardController::class, 'show'])->name('boards.show');
     Route::get('/boards/{board}/quick', [QuickAddController::class, 'show'])->name('boards.quick');
     Route::get('/boards/{board}/export.md', [BoardExportController::class, 'show'])->name('boards.export');
+    Route::get('/boards/{board}/action-items.slack.txt', [BoardExportController::class, 'slack'])->name('boards.export.slack');
     Route::post('/boards/{board}/archive', [BoardArchiveController::class, 'store'])->name('boards.archive');
     Route::delete('/boards/{board}/archive', [BoardArchiveController::class, 'destroy'])->name('boards.unarchive');
     Route::patch('/boards/{board}/settings', [BoardSettingsController::class, 'update'])->name('boards.settings');

@@ -137,7 +137,7 @@ class Board extends Model
                 'text' => mb_substr($topic['title'], 0, 280),
                 'author_id' => $author->id,
                 'carried_over' => true,
-                ...$zone->firstFreeSpot(),
+                ...$zone->firstFreeSpot(Card::heightFor(mb_substr($topic['title'], 0, 280))),
             ]);
         }
 

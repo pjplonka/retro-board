@@ -42,9 +42,21 @@ class Cluster extends Model
         ];
     }
 
-    public static function heightFor(int $cardCount): int
+    /**
+     * Height of a cluster stacking the given cards (each as tall as its text needs).
+     *
+     * @param  iterable<Card>  $cards
+     */
+    public static function heightFor(iterable $cards): int
     {
-        return self::TITLE_HEIGHT + $cardCount * (Card::HEIGHT + self::CARD_GAP) - self::CARD_GAP + self::PADDING;
+        $cards = collect($cards);
+
+        return self::TITLE_HEIGHT + $cards->sum(fn (Card $card) => $card->height() + self::CARD_GAP) - ($cards->isEmpty() ? 0 : self::CARD_GAP) + self::PADDING;
+    }
+
+    public function height(): int
+    {
+        return self::heightFor($this->cards()->get(['id', 'cluster_id', 'text']));
     }
 
     /**
@@ -53,7 +65,7 @@ class Cluster extends Model
      */
     public function makeRoom(): void
     {
-        $bottom = $this->y + self::heightFor($this->cards()->count());
+        $bottom = $this->y + $this->height();
 
         $this->board->cards()
             ->where('zone_id', $this->zone_id)
@@ -61,7 +73,7 @@ class Cluster extends Model
             ->where('x', '<', $this->x + self::WIDTH)
             ->where('x', '>', $this->x - Card::WIDTH)
             ->where('y', '<', $bottom)
-            ->where('y', '>', $this->y - Card::HEIGHT)
+            ->where('y', '>', $this->y - Card::MAX_HEIGHT)
             ->update(['y' => $bottom + self::CLEARANCE]);
     }
 
@@ -101,13 +113,16 @@ class Cluster extends Model
      */
     public function breakUp(): void
     {
-        foreach ($this->cards()->get() as $index => $card) {
+        $y = $this->y;
+
+        foreach ($this->cards()->get() as $card) {
             $card->update([
                 'cluster_id' => null,
                 'zone_id' => $this->zone_id,
                 'x' => $this->x,
-                'y' => $this->y + $index * (Card::HEIGHT + 16),
+                'y' => $y,
             ]);
+            $y += $card->height() + 16;
         }
 
         $this->delete();

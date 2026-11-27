@@ -7,6 +7,7 @@ use App\Models\Board;
 use App\Models\Card;
 use App\Models\Cluster;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 /**
  * The outcome of a retrospective: its topics ranked by votes, and the action items agreed on.
@@ -96,6 +97,31 @@ class RetroSummary
             $line .= $item->owner !== '' ? " — **{$this->inline($item->owner)}**" : '';
             $topic = $this->topicTitleOf($item, $topicTitles);
             $line .= $topic ? " _(temat: {$this->inline($topic)})_" : '';
+            $lines[] = $line;
+        }
+
+        return implode("\n", $lines)."\n";
+    }
+
+    /**
+     * The action items as a Slack message (Slack's own markup: *bold*, _italic_), ready to paste.
+     */
+    public function actionItemsForSlack(): string
+    {
+        $topicTitles = $this->rankedTopics()->mapWithKeys(fn ($topic) => ["{$topic['type']}:{$topic['id']}" => $topic['title']]);
+        $date = $this->board->created_at->locale('pl')->isoFormat('D MMMM YYYY');
+
+        $lines = ["*Action Items z retro „{$this->inline($this->board->name)}” ({$date})*", ''];
+
+        if ($this->board->actionItems->isEmpty()) {
+            $lines[] = '_Nic nie ustaliliśmy._';
+        }
+
+        foreach ($this->board->actionItems as $item) {
+            $line = '• '.$this->inline($item->text);
+            $line .= $item->owner !== '' ? ' → *'.$this->inline($item->owner).'*' : ' → _nikt nie przypisany_';
+            $topic = $this->topicTitleOf($item, $topicTitles);
+            $line .= $topic ? ' _(temat: '.$this->inline(Str::limit($topic, 80)).')_' : '';
             $lines[] = $line;
         }
 

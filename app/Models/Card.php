@@ -26,7 +26,36 @@ class Card extends Model
      */
     public const WIDTH = 180;
 
-    public const HEIGHT = 120;
+    /*
+     * A card grows with its text from MIN_HEIGHT up to MAX_HEIGHT; longer texts are cut off
+     * and expanded on demand. The height is estimated from the text, the same way as in
+     * resources/js/lib/board.js (cardHeight), so server and browsers agree on the layout.
+     */
+    public const MIN_HEIGHT = 120;
+
+    public const MAX_HEIGHT = 200;
+
+    private const CHARS_PER_LINE = 19;
+
+    private const LINE_HEIGHT = 19.25;
+
+    /**
+     * Padding plus room for the footer (vote control) below the text.
+     */
+    private const CHROME_HEIGHT = 52;
+
+    public static function heightFor(?string $text): int
+    {
+        $lines = collect(preg_split('/\R/u', $text ?? ''))
+            ->sum(fn (string $paragraph) => max(1, (int) ceil(mb_strlen($paragraph) / self::CHARS_PER_LINE)));
+
+        return (int) min(self::MAX_HEIGHT, max(self::MIN_HEIGHT, ceil(self::CHROME_HEIGHT + $lines * self::LINE_HEIGHT)));
+    }
+
+    public function height(): int
+    {
+        return self::heightFor($this->text);
+    }
 
     /**
      * @return array<string, string>

@@ -8,13 +8,14 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Every action item agreed at any retro, grouped by the board it came from, newest board first.
+ * Every action item agreed at a retro that is not archived, grouped by the board it came from, newest board first.
  */
 class ActionItemIndexController extends Controller
 {
     public function __invoke(): Response
     {
         $boards = Board::query()
+            ->whereNull('archived_at')
             ->whereHas('actionItems')
             ->with(['actionItems' => fn ($query) => $query->orderBy('id'), 'actionItems.cluster', 'actionItems.card'])
             ->latest()
@@ -25,7 +26,6 @@ class ActionItemIndexController extends Controller
                 'id' => $board->id,
                 'name' => $board->name,
                 'created_at' => $board->created_at->toIso8601String(),
-                'archived' => $board->archived_at !== null,
                 'action_items' => $board->actionItems->map(fn (ActionItem $item) => [
                     'id' => $item->id,
                     'text' => $item->text,

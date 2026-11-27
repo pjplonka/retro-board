@@ -43,7 +43,7 @@ class CardController extends Controller
         $card = DB::transaction(function () use ($board, $validated, $request) {
             $position = isset($validated['x'])
                 ? ['x' => $validated['x'], 'y' => $validated['y']]
-                : Zone::findOrFail($validated['zone_id'])->firstFreeSpot();
+                : Zone::findOrFail($validated['zone_id'])->firstFreeSpot(Card::heightFor($validated['text']));
 
             return $board->cards()->create([
                 'zone_id' => $validated['zone_id'],

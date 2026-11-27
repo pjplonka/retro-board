@@ -161,7 +161,7 @@ class ClusterTest extends TestCase
         $this->actingAs($this->participant)
             ->post(route('clusters.store', $this->board), ['card_id' => $dragged->id, 'target_card_id' => $target->id]);
 
-        $clusterBottom = 16 + Cluster::heightFor(2);
+        $clusterBottom = 16 + Cluster::sole()->height();
         $this->assertGreaterThan($clusterBottom, $covered->fresh()->y);
         $this->assertSame(400, $elsewhere->fresh()->y);
     }

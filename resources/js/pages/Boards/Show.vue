@@ -12,6 +12,7 @@ import ZoneHeader from '../../components/ZoneHeader.vue';
 import {
     CANVAS_PADDING,
     CARD_HEIGHT,
+    cardHeightOf,
     CARD_WIDTH,
     CLUSTER_CARD_GAP,
     CLUSTER_PADDING,
@@ -90,8 +91,8 @@ function cardsOf(cluster) {
 }
 
 const zoneHeight = computed(() => {
-    const cardBottoms = cards.value.filter((card) => !card.cluster_id).map((card) => card.y + CARD_HEIGHT);
-    const clusterBottoms = clusters.value.map((cluster) => cluster.y + clusterHeight(cardsOf(cluster).length));
+    const cardBottoms = cards.value.filter((card) => !card.cluster_id).map((card) => card.y + cardHeightOf(card));
+    const clusterBottoms = clusters.value.map((cluster) => cluster.y + clusterHeight(cardsOf(cluster)));
     return Math.max(MIN_ZONE_HEIGHT, ...cardBottoms.map((bottom) => bottom + 240), ...clusterBottoms.map((bottom) => bottom + 240));
 });
 const canvasWidth = computed(() => zoneLeft(zones.value.length) - ZONE_GAP + CANVAS_PADDING + (canEditZones.value ? 200 : 0));
@@ -159,17 +160,18 @@ function cardPosition(card) {
     const cluster = card.cluster_id && clusters.value.find((candidate) => candidate.id === card.cluster_id);
     if (cluster) {
         const origin = clusterPosition(cluster);
-        const index = cardsOf(cluster).findIndex((candidate) => candidate.id === card.id);
+        const siblings = cardsOf(cluster);
+        const above = siblings.slice(0, siblings.findIndex((candidate) => candidate.id === card.id));
         return {
             left: origin.left + CLUSTER_PADDING,
-            top: origin.top + CLUSTER_TITLE_HEIGHT + index * (CARD_HEIGHT + CLUSTER_CARD_GAP),
+            top: origin.top + CLUSTER_TITLE_HEIGHT + above.reduce((sum, candidate) => sum + cardHeightOf(candidate) + CLUSTER_CARD_GAP, 0),
         };
     }
     return { left: zoneLeft(zoneIndex(card.zone_id)) + card.x, top: BODY_TOP + card.y };
 }
 
 function clusterRect(cluster) {
-    return { ...clusterPosition(cluster), width: CLUSTER_WIDTH, height: clusterHeight(cardsOf(cluster).length) };
+    return { ...clusterPosition(cluster), width: CLUSTER_WIDTH, height: clusterHeight(cardsOf(cluster)) };
 }
 
 function lockHolder(card) {
@@ -194,15 +196,15 @@ const dropTarget = computed(() => {
     if (!current?.active || current.kind !== 'card' || !rules.value.canCluster) {
         return null;
     }
-    const center = { x: current.left + CARD_WIDTH / 2, y: current.top + CARD_HEIGHT / 2 };
     const dragged = cards.value.find((card) => card.id === current.id);
+    const center = { x: current.left + CARD_WIDTH / 2, y: current.top + (dragged ? cardHeightOf(dragged) : CARD_HEIGHT) / 2 };
 
     const cluster = clusters.value.find((candidate) => contains(clusterRect(candidate), center));
     if (cluster) {
         return cluster.id === dragged?.cluster_id ? null : { kind: 'cluster', id: cluster.id };
     }
     const card = cards.value.find(
-        (candidate) => candidate.id !== current.id && !candidate.cluster_id && contains({ ...cardPosition(candidate), width: CARD_WIDTH, height: CARD_HEIGHT }, center),
+        (candidate) => candidate.id !== current.id && !candidate.cluster_id && contains({ ...cardPosition(candidate), width: CARD_WIDTH, height: cardHeightOf(candidate) }, center),
     );
     return card ? { kind: 'card', id: card.id } : null;
 });
@@ -568,17 +570,19 @@ function startDraftAt(event) {
 /** Finds the first spot in a zone (two columns, top to bottom) not covered by a card or cluster. */
 function startDraftInZone(zone) {
     const obstacles = [
-        ...cards.value.filter((card) => card.zone_id === zone.id && !card.cluster_id).map((card) => ({ x: card.x, y: card.y, width: CARD_WIDTH, height: CARD_HEIGHT })),
+        ...cards.value.filter((card) => card.zone_id === zone.id && !card.cluster_id).map((card) => ({ x: card.x, y: card.y, width: CARD_WIDTH, height: cardHeightOf(card) })),
         ...clusters.value
             .filter((cluster) => cluster.zone_id === zone.id)
-            .map((cluster) => ({ x: cluster.x, y: cluster.y, width: CLUSTER_WIDTH, height: clusterHeight(cardsOf(cluster).length) })),
+            .map((cluster) => ({ x: cluster.x, y: cluster.y, width: CLUSTER_WIDTH, height: clusterHeight(cardsOf(cluster)) })),
     ];
     const columns = [16, ZONE_WIDTH - CARD_WIDTH - 16];
 
-    for (let y = 16; y < MAX_COORDINATE; y += CARD_HEIGHT + 20) {
+    const spacing = 16;
+    for (let y = spacing; y < MAX_COORDINATE; y += 4) {
         for (const x of columns) {
             const overlaps = obstacles.some(
-                (obstacle) => x < obstacle.x + obstacle.width && x + CARD_WIDTH > obstacle.x && y < obstacle.y + obstacle.height && y + CARD_HEIGHT > obstacle.y,
+                (obstacle) =>
+                    x < obstacle.x + obstacle.width && x + CARD_WIDTH > obstacle.x && y < obstacle.y + obstacle.height + spacing && y + CARD_HEIGHT + spacing > obstacle.y,
             );
             if (!overlaps) {
                 // The server picks the final spot (others may be adding cards at the same moment).
@@ -721,7 +725,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     :left="clusterPosition(cluster).left"
                     :top="clusterPosition(cluster).top"
                     :width="CLUSTER_WIDTH"
-                    :height="clusterHeight(cardsOf(cluster).length)"
+                    :height="clusterHeight(cardsOf(cluster))"
                     :title-height="CLUSTER_TITLE_HEIGHT"
                     :editable="rules.canCluster"
                     :draggable="rules.canRearrange"
@@ -748,6 +752,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     v-for="card in cards"
                     :key="card.id"
                     :card="card"
+                    :height="cardHeightOf(card)"
                     :colors="cardColors(card)"
                     :left="cardPosition(card).left"
                     :top="cardPosition(card).top"

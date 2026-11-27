@@ -23,4 +23,16 @@ class BoardExportController extends Controller
             'Content-Disposition' => request()->boolean('download') ? "attachment; filename=\"{$filename}\"" : 'inline',
         ]);
     }
+
+    /**
+     * The board's action items as a Slack message, to copy and paste into a channel.
+     */
+    public function slack(Board $board): Response
+    {
+        abort_unless($board->phase->revealsVoteTotals(), Response::HTTP_CONFLICT, 'Action Items są dostępne od fazy dyskusji.');
+
+        return response((new RetroSummary($board))->actionItemsForSlack(), Response::HTTP_OK, [
+            'Content-Type' => 'text/plain; charset=UTF-8',
+        ]);
+    }
 }

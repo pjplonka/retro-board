@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AppHeader from '../../components/AppHeader.vue';
+import { copyFromUrl } from '../../lib/clipboard';
 
 const props = defineProps({
     boards: Array,
@@ -27,6 +28,22 @@ const visibleBoards = computed(() => {
 
 const totalCount = computed(() => props.boards.reduce((sum, board) => sum + board.action_items.length, 0));
 const visibleCount = computed(() => visibleBoards.value.reduce((sum, board) => sum + board.action_items.length, 0));
+
+/** id of the board whose Slack summary was just copied (or failed), for inline feedback. */
+const copied = ref(null);
+let copiedTimeout = null;
+
+async function copyForSlack(board) {
+    let ok = true;
+    try {
+        await copyFromUrl(`/boards/${board.id}/action-items.slack.txt`);
+    } catch {
+        ok = false;
+    }
+    copied.value = { id: board.id, ok };
+    clearTimeout(copiedTimeout);
+    copiedTimeout = setTimeout(() => (copied.value = null), 2500);
+}
 
 function formatDate(iso) {
     return new Date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -74,7 +91,19 @@ function actionsLabel(count) {
                 <header class="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <Link :href="`/boards/${board.id}`" class="text-lg font-semibold text-slate-900 hover:text-indigo-700 hover:underline">{{ board.name }}</Link>
                     <span class="text-sm text-slate-500">{{ formatDate(board.created_at) }} · {{ actionsLabel(board.action_items.length) }}</span>
-                    <span v-if="board.archived" class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-medium text-slate-600">archiwum</span>
+                    <span class="ml-auto flex items-center gap-2">
+                        <span v-if="copied?.id === board.id" :class="['text-sm', copied.ok ? 'text-emerald-700' : 'text-rose-600']" role="status">
+                            {{ copied.ok ? '✓ Skopiowane, wklej na Slacku' : 'Nie udało się skopiować' }}
+                        </span>
+                        <button
+                            type="button"
+                            class="rounded-lg border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                            title="Skopiuj action itemy tej tablicy jako wiadomość na Slacka"
+                            @click="copyForSlack(board)"
+                        >
+                            💬 Kopiuj na Slacka
+                        </button>
+                    </span>
                 </header>
 
                 <ul class="space-y-2">
