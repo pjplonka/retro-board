@@ -219,4 +219,37 @@ class DiscussionTest extends TestCase
         $this->assertNotNull($card->fresh()->concluded_at);
         $this->assertNull($card->fresh()->deferred_at);
     }
+
+    public function test_action_items_export_as_a_slack_message(): void
+    {
+        $cluster = Cluster::factory()->for($this->board)->create(['zone_id' => $this->zone->id, 'title' => 'Problemy z CI']);
+        Card::factory()->for($this->board)->for($this->zone)->count(2)->create(['cluster_id' => $cluster->id]);
+        $this->board->actionItems()->create(['text' => 'Cache dla zależności', 'owner' => 'Ania', 'cluster_id' => $cluster->id]);
+        $this->board->actionItems()->create(['text' => "Skrócić\ndaily", 'owner' => '']);
+
+        $message = $this->actingAs($this->facilitator)->get(route('boards.export.slack', $this->board))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->getContent();
+
+        $this->assertStringStartsWith('*Action Items z retro „Retro sprint 7”', $message);
+        $this->assertStringContainsString('• Cache dla zależności → *Ania* _(temat: Problemy z CI)_', $message);
+        $this->assertStringContainsString('• Skrócić / daily → _nikt nie przypisany_', $message);
+    }
+
+    public function test_exports_keep_polish_letters_intact(): void
+    {
+        $this->board->actionItems()->create(['text' => 'Przegląd alertów, ąęśćź', 'owner' => 'Łucja']);
+
+        $message = $this->actingAs($this->facilitator)->get(route('boards.export.slack', $this->board))->getContent();
+
+        $this->assertStringContainsString('• Przegląd alertów, ąęśćź → *Łucja*', $message);
+    }
+
+    public function test_the_slack_message_is_not_available_before_discussion(): void
+    {
+        $this->board->update(['phase' => 'voting']);
+
+        $this->actingAs($this->facilitator)->get(route('boards.export.slack', $this->board))->assertConflict();
+    }
 }

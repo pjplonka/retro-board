@@ -61,14 +61,14 @@ function actionsLabel(count) {
 
 <template>
     <div class="min-h-screen bg-dots">
-        <Head title="Action Items" />
+        <Head title="Ustalenia z retro" />
         <AppHeader />
 
         <main class="mx-auto max-w-3xl px-4 py-8 sm:py-10">
             <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                    <h1 class="text-xl font-semibold text-slate-900">Action Items</h1>
-                    <p class="text-sm text-slate-500">Wszystko, co ustaliliście na retro, od najnowszej tablicy.</p>
+                    <h1 class="text-xl font-semibold text-slate-900">Ustalenia z retro</h1>
+                    <p class="text-sm text-slate-500">Action itemy, czyli co i kto ma zrobić po retro. Od najnowszej tablicy.</p>
                 </div>
                 <input
                     v-if="totalCount"
@@ -81,7 +81,7 @@ function actionsLabel(count) {
             </div>
 
             <p v-if="totalCount === 0" class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-8 text-center text-slate-500">
-                Nie ma jeszcze żadnych action itemów. Dodaje się je w fazie dyskusji na tablicy.
+                Nie ma jeszcze żadnych ustaleń. Action itemy dodaje się na tablicy, w fazie dyskusji.
             </p>
             <p v-else-if="visibleCount === 0" class="rounded-2xl border border-dashed border-slate-300 bg-white/60 p-8 text-center text-slate-500">
                 Nic nie pasuje do „{{ search }}”.

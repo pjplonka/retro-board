@@ -3,6 +3,11 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { avatarColor, initials } from '../lib/board';
 
 const page = usePage();
+
+const menu = [
+    { href: '/', label: 'Tablice', isActive: (url) => url === '/' || url.startsWith('/?') || url.startsWith('/boards') },
+    { href: '/action-items', label: 'Ustalenia z retro', isActive: (url) => url.startsWith('/action-items') },
+];
 </script>
 
 <template>
@@ -11,15 +16,20 @@ const page = usePage();
             <span class="grid size-7 rotate-[-4deg] place-items-center rounded bg-amber-200 text-sm shadow-sm">✦</span>
             Retro Board
         </Link>
-        <Link
-            href="/action-items"
-            :class="[
-                'hidden rounded-md px-2 py-1 text-sm font-medium sm:block',
-                page.url.startsWith('/action-items') ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-            ]"
-        >
-            Action Items
-        </Link>
+        <nav class="hidden items-center gap-1 sm:flex">
+            <Link
+                v-for="item in menu"
+                :key="item.href"
+                :href="item.href"
+                :class="[
+                    'rounded-md px-2 py-1 text-sm font-medium whitespace-nowrap',
+                    item.isActive(page.url) ? 'bg-indigo-50 text-indigo-700' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
+                ]"
+                :aria-current="item.isActive(page.url) ? 'page' : null"
+            >
+                {{ item.label }}
+            </Link>
+        </nav>
         <div class="flex min-w-0 flex-1 items-center gap-3">
             <slot />
         </div>

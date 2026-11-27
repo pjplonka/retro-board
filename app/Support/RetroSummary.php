@@ -166,6 +166,6 @@ class RetroSummary
      */
     private function inline(string $text): string
     {
-        return trim(preg_replace('/\s*\R\s*/', ' / ', $text));
+        return trim(preg_replace('/\s*\R\s*/u', ' / ', $text));
     }
 }

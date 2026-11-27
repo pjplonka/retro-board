@@ -90,7 +90,7 @@ function formatDate(iso) {
                 <div class="mb-4 flex items-baseline justify-between">
                     <h2 class="text-lg font-semibold text-slate-900">{{ showArchived ? 'Archiwum' : 'Tablice' }}</h2>
                     <div class="flex gap-4">
-                        <Link href="/action-items" class="text-sm text-indigo-600 hover:underline sm:hidden">Action Items</Link>
+                        <Link href="/action-items" class="text-sm text-indigo-600 hover:underline sm:hidden">Ustalenia z retro</Link>
                         <Link :href="showArchived ? '/' : '/?archived=1'" class="text-sm text-indigo-600 hover:underline">
                             {{ showArchived ? '← Aktywne tablice' : 'Archiwum' }}
                         </Link>
