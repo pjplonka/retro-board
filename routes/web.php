@@ -15,6 +15,7 @@ use App\Http\Controllers\FacilitatorController;
 use App\Http\Controllers\JoinController;
 use App\Http\Controllers\PhaseController;
 use App\Http\Controllers\QuickAddController;
+use App\Http\Controllers\ReleaseItemController;
 use App\Http\Controllers\TimerController;
 use App\Http\Controllers\TopicOutcomeController;
 use App\Http\Controllers\VoteController;
@@ -31,6 +32,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/', [BoardController::class, 'index'])->name('boards.index');
     Route::post('/boards', [BoardController::class, 'store'])->name('boards.store');
     Route::get('/action-items', ActionItemIndexController::class)->name('action-items.index');
+
+    Route::get('/releases', [ReleaseItemController::class, 'index'])->name('releases.index');
+    Route::get('/releases/slack.txt', [ReleaseItemController::class, 'slack'])->name('releases.slack');
+    Route::post('/releases', [ReleaseItemController::class, 'store'])->name('releases.store');
+    Route::patch('/releases/{releaseItem}', [ReleaseItemController::class, 'update'])->name('releases.update');
+    Route::delete('/releases/{releaseItem}', [ReleaseItemController::class, 'destroy'])->name('releases.destroy');
     Route::get('/boards/{board}', [BoardController::class, 'show'])->name('boards.show');
     Route::get('/boards/{board}/quick', [QuickAddController::class, 'show'])->name('boards.quick');
     Route::get('/boards/{board}/export.md', [BoardExportController::class, 'show'])->name('boards.export');

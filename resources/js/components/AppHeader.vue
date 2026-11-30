@@ -7,6 +7,7 @@ const page = usePage();
 const menu = [
     { href: '/', label: 'Tablice', isActive: (url) => url === '/' || url.startsWith('/?') || url.startsWith('/boards') },
     { href: '/action-items', label: 'Ustalenia z retro', isActive: (url) => url.startsWith('/action-items') },
+    { href: '/releases', label: 'Wdrożenia', isActive: (url) => url.startsWith('/releases') },
 ];
 </script>
 
