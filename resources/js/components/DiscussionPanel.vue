@@ -43,6 +43,8 @@ function isDiscussed(topic) {
 
 const concludedCount = computed(() => topics.value.filter((topic) => topic.concluded).length);
 const deferredCount = computed(() => topics.value.filter((topic) => topic.deferred).length);
+const isClosed = computed(() => props.board.phase === 'closed');
+const untouchedCount = computed(() => topics.value.filter((topic) => !topic.concluded && !topic.deferred).length);
 
 /** outcome: 'concluded', 'deferred', or null to reopen the topic. */
 function setOutcome(topic, outcome) {
@@ -202,7 +204,8 @@ async function copyForSlack() {
                 <div>
                     <h2 class="text-lg font-semibold text-slate-900">Tematy według głosów</h2>
                     <span v-if="topics.length" class="text-sm font-medium text-slate-700">
-                        Omówione: {{ concludedCount }}/{{ topics.length }}<template v-if="deferredCount"> · odłożone: {{ deferredCount }}</template>
+                        Omówione: {{ concludedCount }}/{{ topics.length }}<template v-if="deferredCount"> · odłożone: {{ deferredCount }}</template
+                        ><template v-if="isClosed && untouchedCount"> · nieomówione: {{ untouchedCount }}</template>
                     </span>
                 </div>
                 <p v-if="isFacilitator && canManageActionItems" class="mt-0.5 text-sm text-slate-500">Kliknij temat, aby oznaczyć go jako omawiany teraz.</p>
@@ -244,6 +247,7 @@ async function copyForSlack() {
                                 </span>
                                 <span v-else-if="topic.concluded" class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">Omówiony</span>
                                 <span v-else-if="topic.deferred" class="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">Na następne retro</span>
+                                <span v-else-if="isClosed" class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">Nieomówiony</span>
                             </span>
                         </span>
                         <span
@@ -276,19 +280,19 @@ async function copyForSlack() {
                             <template v-else>
                                 <button
                                     type="button"
-                                    class="rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap text-emerald-700 hover:bg-emerald-50"
+                                    class="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-sm font-medium whitespace-nowrap text-emerald-700 hover:bg-emerald-50"
                                     :title="isDiscussed(topic) ? 'Oznacz jako omówiony i przejdź do następnego tematu' : 'Oznacz jako omówiony'"
                                     @click="setOutcome(topic, 'concluded')"
                                 >
-                                    ✓ Omówione
+                                    ✓ Oznacz jako omówiony
                                 </button>
                                 <button
                                     type="button"
-                                    class="rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap text-sky-700 hover:bg-sky-50"
+                                    class="rounded-md border border-sky-300 bg-white px-2.5 py-1 text-sm font-medium whitespace-nowrap text-sky-700 hover:bg-sky-50"
                                     title="Nie zdążyliśmy: temat trafi na następną tablicę"
                                     @click="setOutcome(topic, 'deferred')"
                                 >
-                                    ↪ Na następne retro
+                                    ↪ Przenieś na następne retro
                                 </button>
                             </template>
                         </template>
