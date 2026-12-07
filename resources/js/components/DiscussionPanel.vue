@@ -2,11 +2,14 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import { boardAction } from '../lib/actions';
 import { copyFromUrl } from '../lib/clipboard';
+import ActionItemBadge from './ActionItemBadge.vue';
 
 const props = defineProps({
     board: { type: Object, required: true },
     isFacilitator: Boolean,
     canManageActionItems: Boolean,
+    /** A topic clicked on the board: { type, id, at }. */
+    selectedTopic: { type: Object, default: null },
 });
 
 const emit = defineEmits(['flash', 'focus-topic']);
@@ -37,6 +40,25 @@ function cardsLabel(count) {
     return lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 10 || lastTwo >= 20) ? `${count} karteczki` : `${count} karteczek`;
 }
 
+function isSelected(topic) {
+    return props.selectedTopic?.type === topic.type && props.selectedTopic?.id === topic.id;
+}
+
+const topicList = ref(null);
+
+// A topic clicked on the board opens the topics tab and scrolls to it.
+watch(
+    () => props.selectedTopic,
+    async (topic) => {
+        if (!topic) {
+            return;
+        }
+        activeTab.value = 'topics';
+        await nextTick();
+        topicList.value?.querySelector(`[data-topic="${topic.type}-${topic.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    },
+);
+
 function isDiscussed(topic) {
     return discussed.value?.type === topic.type && discussed.value?.id === topic.id;
 }
@@ -52,6 +74,10 @@ function setOutcome(topic, outcome) {
 }
 
 const isClosedOff = (topic) => topic.concluded || topic.deferred;
+
+function actionItemsOf(topic) {
+    return props.board.action_items.filter((item) => (topic.type === 'cluster' ? item.cluster_id === topic.id : !item.cluster_id && item.card_id === topic.id));
+}
 
 function topicTitle(type, id) {
     return topics.value.find((topic) => topic.type === type && topic.id === id)?.title ?? null;
@@ -212,13 +238,17 @@ async function copyForSlack() {
                 <p v-else class="mt-0.5 text-sm text-slate-500">Kliknij temat, aby pokazać go na tablicy.</p>
             </header>
 
-            <ol class="space-y-2">
-                <li v-for="(topic, index) in topics" :key="`${topic.type}-${topic.id}`" class="group">
+            <ol ref="topicList" class="space-y-2">
+                <li v-for="(topic, index) in topics" :key="`${topic.type}-${topic.id}`" :data-topic="`${topic.type}-${topic.id}`" class="group scroll-my-4">
                     <button
                         type="button"
                         :class="[
                             'flex w-full items-center gap-3 rounded-xl border px-3.5 py-3 text-left shadow-sm transition',
-                            isDiscussed(topic) ? 'border-amber-400 bg-white ring-2 ring-amber-300' : 'border-slate-200 hover:border-indigo-300 hover:shadow',
+                            isDiscussed(topic)
+                                ? 'border-amber-400 bg-white ring-2 ring-amber-300'
+                                : isSelected(topic)
+                                  ? 'border-indigo-400 ring-2 ring-indigo-300'
+                                  : 'border-slate-200 hover:border-indigo-300 hover:shadow',
                             isClosedOff(topic) && !isDiscussed(topic) ? 'bg-slate-100 opacity-70' : 'bg-white',
                         ]"
                         @click="selectTopic(topic)"
@@ -248,6 +278,7 @@ async function copyForSlack() {
                                 <span v-else-if="topic.concluded" class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">Omówiony</span>
                                 <span v-else-if="topic.deferred" class="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">Na następne retro</span>
                                 <span v-else-if="isClosed" class="rounded-full bg-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600">Nieomówiony</span>
+                                <ActionItemBadge v-if="actionItemsOf(topic).length" :items="actionItemsOf(topic)" labelled />
                             </span>
                         </span>
                         <span
@@ -263,7 +294,7 @@ async function copyForSlack() {
                     </button>
                     <div
                         v-if="canManageActionItems"
-                        :class="['mt-1 ml-9 flex-wrap gap-1', isDiscussed(topic) ? 'flex' : 'hidden group-focus-within:flex group-hover:flex']"
+                        :class="['mt-1 ml-9 flex-wrap gap-1', isDiscussed(topic) || isSelected(topic) ? 'flex' : 'hidden group-focus-within:flex group-hover:flex']"
                     >
                         <button type="button" class="rounded-md px-2.5 py-1 text-sm font-medium whitespace-nowrap text-indigo-700 hover:bg-indigo-50" @click="addActionFor(topic)">
                             + Akcja do tego tematu

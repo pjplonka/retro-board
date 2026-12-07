@@ -1,12 +1,14 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import ActionItemBadge from '../../components/ActionItemBadge.vue';
 import AppHeader from '../../components/AppHeader.vue';
 import BoardToolbar from '../../components/BoardToolbar.vue';
 import ClusterFrame from '../../components/ClusterFrame.vue';
 import DiscussionPanel from '../../components/DiscussionPanel.vue';
 import PresenceAvatars from '../../components/PresenceAvatars.vue';
 import StickyCard from '../../components/StickyCard.vue';
+import TopicStatusIcon from '../../components/TopicStatusIcon.vue';
 import VoteControl from '../../components/VoteControl.vue';
 import ZoneHeader from '../../components/ZoneHeader.vue';
 import {
@@ -570,10 +572,33 @@ async function vote(kind, id, adding) {
 /* ------------------------------------------------------------ discussion */
 
 const showDiscussionPanel = computed(() => rules.value.revealsVoteTotals);
+
+/** The topic last clicked on the board, to be shown in the discussion panel; `at` makes a repeated click count again. */
+const selectedTopic = ref(null);
+
+function selectTopicOnBoard(kind, id) {
+    if (showDiscussionPanel.value) {
+        selectedTopic.value = { type: kind, id, at: Date.now() };
+    }
+}
 const scroller = ref(null);
 
 function isDiscussed(kind, id) {
     return props.board.discussed?.type === kind && props.board.discussed?.id === id;
+}
+
+/** How a topic ended in the discussion ('concluded', 'deferred' or 'open'), or null before the discussion. */
+/** Action items pinned to a topic (a cluster, or a card that is not in a cluster). */
+function actionItemsFor(kind, id) {
+    return (props.board.action_items ?? []).filter((item) => (kind === 'cluster' ? item.cluster_id === id : !item.cluster_id && item.card_id === id));
+}
+
+function topicStatus(kind, id) {
+    const topic = props.board.ranked_topics?.find((candidate) => candidate.type === kind && candidate.id === id);
+    if (!topic) {
+        return null;
+    }
+    return topic.concluded ? 'concluded' : topic.deferred ? 'deferred' : 'open';
 }
 
 /** Scrolls the canvas so a topic (cluster or free card) is in view. */
@@ -824,11 +849,15 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     :lifted="isBeingDragged('cluster', cluster.id)"
                     :highlighted="dropTarget?.kind === 'cluster' && dropTarget.id === cluster.id"
                     :emphasized="isDiscussed('cluster', cluster.id)"
+                    :class="showDiscussionPanel ? 'cursor-pointer' : ''"
+                    @click="selectTopicOnBoard('cluster', cluster.id)"
                     @grab="grabCluster(cluster, $event)"
                     @rename="renameCluster(cluster, $event)"
                     @ungroup="ungroup(cluster)"
                 >
                     <template #actions>
+                        <ActionItemBadge v-if="actionItemsFor('cluster', cluster.id).length" :items="actionItemsFor('cluster', cluster.id)" />
+                        <TopicStatusIcon v-if="topicStatus('cluster', cluster.id)" :status="topicStatus('cluster', cluster.id)" :closed="board.phase === 'closed'" />
                         <VoteControl
                             :mine="myVotesFor('cluster', cluster.id)"
                             :total="totalVotesFor('cluster', cluster.id)"
@@ -855,14 +884,19 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     :locked-by-name="lockHolder(card) ? memberName(lockHolder(card)) : null"
                     :highlighted="dropTarget?.kind === 'card' && dropTarget.id === card.id"
                     :emphasized="isDiscussed('card', card.id)"
+                    :class="showDiscussionPanel && !card.is_face_down ? 'cursor-pointer' : ''"
+                    @click="!card.is_face_down && selectTopicOnBoard(card.cluster_id ? 'cluster' : 'card', card.cluster_id ?? card.id)"
                     @grab="grabCard(card, $event)"
                     @edit="editingId = card.id"
                     @save="saveEdit(card, $event)"
                     @cancel="editingId = null"
                     @delete="deleteCard(card)"
                 >
-                    <template v-if="isVotable(card) && (rules.canVote || board.vote_totals)" #footer>
-                        <div class="flex justify-end">
+                    <template v-if="isVotable(card) && (rules.canVote || board.vote_totals || actionItemsFor('card', card.id).length)" #footer>
+                        <div class="flex items-center justify-end gap-1.5">
+                            <TopicStatusIcon v-if="topicStatus('card', card.id)" :status="topicStatus('card', card.id)" :closed="board.phase === 'closed'" />
+                            <ActionItemBadge v-if="actionItemsFor('card', card.id).length" :items="actionItemsFor('card', card.id)" />
+                            <span class="flex-1" />
                             <VoteControl
                                 :mine="myVotesFor('card', card.id)"
                                 :total="totalVotesFor('card', card.id)"
@@ -912,6 +946,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
             :board="board"
             :is-facilitator="isFacilitator"
             :can-manage-action-items="rules.canManageActionItems"
+            :selected-topic="selectedTopic"
             @flash="flash"
             @focus-topic="focusTopic"
         />
