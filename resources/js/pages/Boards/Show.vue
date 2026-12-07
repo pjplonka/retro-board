@@ -144,6 +144,26 @@ function finishRenaming(save) {
     }
 }
 
+const scheduledForInput = ref(null);
+const scheduledForLabel = computed(() => {
+    if (!props.board.scheduled_for) {
+        return 'Ustaw dzień retro';
+    }
+    const day = new Date(`${props.board.scheduled_for}T00:00:00`).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' });
+    return props.board.upcoming ? `Zaplanowane na ${day}` : day;
+});
+
+function pickScheduledFor() {
+    scheduledForInput.value?.showPicker?.() ?? scheduledForInput.value?.focus();
+}
+
+function setScheduledFor(event) {
+    const date = event.target.value || null;
+    if (date !== props.board.scheduled_for) {
+        boardAction('patch', `/boards/${props.board.id}/settings`, { scheduled_for: date }, flash);
+    }
+}
+
 function flash(message) {
     notice.value = message;
     clearTimeout(noticeTimer);
@@ -678,12 +698,37 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     <span class="text-sm text-slate-400 opacity-0 group-hover/name:opacity-100" aria-hidden="true">✎</span>
                 </button>
             </h1>
+            <span v-if="isFacilitator" class="relative shrink-0">
+                <button
+                    type="button"
+                    :class="[
+                        'rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap transition',
+                        board.upcoming ? 'bg-amber-100 text-amber-800 hover:bg-amber-200' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                    ]"
+                    title="Zmień dzień retro"
+                    @click="pickScheduledFor"
+                >
+                    📅 {{ scheduledForLabel }}
+                </button>
+                <input
+                    ref="scheduledForInput"
+                    type="date"
+                    :value="board.scheduled_for"
+                    aria-label="Dzień retro"
+                    class="pointer-events-none absolute inset-0 opacity-0"
+                    tabindex="-1"
+                    @change="setScheduledFor"
+                />
+            </span>
             <span
-                v-if="board.upcoming"
-                class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800"
-                title="Retro jeszcze się nie odbyło — dopisuj karteczki do tego dnia"
+                v-else-if="board.scheduled_for"
+                :class="[
+                    'shrink-0 rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap',
+                    board.upcoming ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600',
+                ]"
+                :title="board.upcoming ? 'Retro jeszcze się nie odbyło — dopisuj karteczki do tego dnia' : 'Dzień retro'"
             >
-                Zaplanowane na {{ new Date(`${board.scheduled_for}T00:00:00`).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) }}
+                📅 {{ scheduledForLabel }}
             </span>
             <span class="hidden truncate text-sm text-slate-500 lg:inline">— {{ phase.hint }}</span>
             <template #right>
