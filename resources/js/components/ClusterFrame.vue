@@ -14,6 +14,8 @@ const props = defineProps({
     lifted: Boolean,
     highlighted: Boolean,
     emphasized: Boolean,
+    /** Picked on the board to be shown in the discussion panel. */
+    selected: Boolean,
 });
 
 const emit = defineEmits(['grab', 'rename', 'ungroup']);
@@ -39,7 +41,7 @@ function saveTitle() {
             colors.cardBorder,
             lifted ? 'z-20 shadow-2xl shadow-slate-900/20' : 'z-[5] shadow-sm',
             highlighted ? 'ring-4 ring-indigo-400/60' : '',
-            emphasized ? 'ring-4 ring-amber-400' : '',
+            emphasized ? 'ring-4 ring-amber-400' : selected ? 'ring-4 ring-indigo-500 ring-offset-2' : '',
         ]"
         :style="{ left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` }"
     >

@@ -576,6 +576,10 @@ const showDiscussionPanel = computed(() => rules.value.revealsVoteTotals);
 /** The topic last clicked on the board, to be shown in the discussion panel; `at` makes a repeated click count again. */
 const selectedTopic = ref(null);
 
+function isSelectedOnBoard(kind, id) {
+    return selectedTopic.value?.type === kind && selectedTopic.value?.id === id;
+}
+
 function selectTopicOnBoard(kind, id) {
     if (showDiscussionPanel.value) {
         selectedTopic.value = { type: kind, id, at: Date.now() };
@@ -599,6 +603,12 @@ function topicStatus(kind, id) {
         return null;
     }
     return topic.concluded ? 'concluded' : topic.deferred ? 'deferred' : 'open';
+}
+
+/** A topic clicked in the discussion panel: marked and brought into view on the board. */
+function selectTopicInPanel(topic) {
+    selectedTopic.value = { type: topic.type, id: topic.id, at: Date.now() };
+    focusTopic(topic);
 }
 
 /** Scrolls the canvas so a topic (cluster or free card) is in view. */
@@ -820,6 +830,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                         class="absolute inset-x-0 bottom-0"
                         :style="{ top: `${ZONE_HEADER_HEIGHT}px` }"
                         :title="rules.canCreateCards ? 'Kliknij dwukrotnie, aby dodać karteczkę' : ''"
+                        @click="selectedTopic = null"
                         @dblclick="startDraftAt"
                     />
                 </section>
@@ -848,6 +859,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     :draggable="rules.canRearrange"
                     :lifted="isBeingDragged('cluster', cluster.id)"
                     :highlighted="dropTarget?.kind === 'cluster' && dropTarget.id === cluster.id"
+                    :selected="isSelectedOnBoard('cluster', cluster.id)"
                     :emphasized="isDiscussed('cluster', cluster.id)"
                     :class="showDiscussionPanel ? 'cursor-pointer' : ''"
                     @click="selectTopicOnBoard('cluster', cluster.id)"
@@ -883,6 +895,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     :can-edit="canEdit(card)"
                     :locked-by-name="lockHolder(card) ? memberName(lockHolder(card)) : null"
                     :highlighted="dropTarget?.kind === 'card' && dropTarget.id === card.id"
+                    :selected="!card.cluster_id && isSelectedOnBoard('card', card.id)"
                     :emphasized="isDiscussed('card', card.id)"
                     :class="showDiscussionPanel && !card.is_face_down ? 'cursor-pointer' : ''"
                     @click="!card.is_face_down && selectTopicOnBoard(card.cluster_id ? 'cluster' : 'card', card.cluster_id ?? card.id)"
@@ -948,7 +961,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
             :can-manage-action-items="rules.canManageActionItems"
             :selected-topic="selectedTopic"
             @flash="flash"
-            @focus-topic="focusTopic"
+            @focus-topic="selectTopicInPanel"
         />
         </div>
 

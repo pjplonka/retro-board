@@ -247,9 +247,9 @@ async function copyForSlack() {
                             isDiscussed(topic)
                                 ? 'border-amber-400 bg-white ring-2 ring-amber-300'
                                 : isSelected(topic)
-                                  ? 'border-indigo-400 ring-2 ring-indigo-300'
+                                  ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-400'
                                   : 'border-slate-200 hover:border-indigo-300 hover:shadow',
-                            isClosedOff(topic) && !isDiscussed(topic) ? 'bg-slate-100 opacity-70' : 'bg-white',
+                            isClosedOff(topic) && !isDiscussed(topic) && !isSelected(topic) ? 'bg-slate-100 opacity-70' : isSelected(topic) && !isDiscussed(topic) ? '' : 'bg-white',
                         ]"
                         @click="selectTopic(topic)"
                     >
