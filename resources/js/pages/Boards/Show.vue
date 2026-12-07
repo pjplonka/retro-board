@@ -325,6 +325,7 @@ onMounted(() => {
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerUp);
+    window.addEventListener('keydown', deselectOnEscape);
 });
 
 onBeforeUnmount(() => {
@@ -332,6 +333,7 @@ onBeforeUnmount(() => {
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
+    window.removeEventListener('keydown', deselectOnEscape);
 });
 
 /* ----------------------------------------------------------- facilitator */
@@ -576,6 +578,19 @@ const showDiscussionPanel = computed(() => rules.value.revealsVoteTotals);
 /** The topic last clicked on the board, to be shown in the discussion panel; `at` makes a repeated click count again. */
 const selectedTopic = ref(null);
 
+/** A click anywhere on the board but a card or cluster lets go of the selected topic. */
+function deselectOnEmptyClick(event) {
+    if (!event.target.closest('[data-board-item]')) {
+        selectedTopic.value = null;
+    }
+}
+
+function deselectOnEscape(event) {
+    if (event.key === 'Escape' && selectedTopic.value && !event.target.closest('input, textarea, [contenteditable]')) {
+        selectedTopic.value = null;
+    }
+}
+
 function isSelectedOnBoard(kind, id) {
     return selectedTopic.value?.type === kind && selectedTopic.value?.id === id;
 }
@@ -808,7 +823,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
         </div>
 
         <div class="flex min-h-0 flex-1">
-        <div ref="scroller" class="relative isolate flex-1 overflow-auto">
+        <div ref="scroller" class="relative isolate flex-1 overflow-auto" @click="deselectOnEmptyClick">
             <div ref="canvas" class="relative" :style="{ width: `${canvasWidth}px`, height: `${canvasHeight}px` }">
                 <section
                     v-for="(zone, index) in zones"
@@ -830,7 +845,6 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                         class="absolute inset-x-0 bottom-0"
                         :style="{ top: `${ZONE_HEADER_HEIGHT}px` }"
                         :title="rules.canCreateCards ? 'Kliknij dwukrotnie, aby dodać karteczkę' : ''"
-                        @click="selectedTopic = null"
                         @dblclick="startDraftAt"
                     />
                 </section>
@@ -860,6 +874,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     :lifted="isBeingDragged('cluster', cluster.id)"
                     :highlighted="dropTarget?.kind === 'cluster' && dropTarget.id === cluster.id"
                     :selected="isSelectedOnBoard('cluster', cluster.id)"
+                    data-board-item
                     :emphasized="isDiscussed('cluster', cluster.id)"
                     :class="showDiscussionPanel ? 'cursor-pointer' : ''"
                     @click="selectTopicOnBoard('cluster', cluster.id)"
@@ -896,6 +911,7 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     :locked-by-name="lockHolder(card) ? memberName(lockHolder(card)) : null"
                     :highlighted="dropTarget?.kind === 'card' && dropTarget.id === card.id"
                     :selected="!card.cluster_id && isSelectedOnBoard('card', card.id)"
+                    data-board-item
                     :emphasized="isDiscussed('card', card.id)"
                     :class="showDiscussionPanel && !card.is_face_down ? 'cursor-pointer' : ''"
                     @click="!card.is_face_down && selectTopicOnBoard(card.cluster_id ? 'cluster' : 'card', card.cluster_id ?? card.id)"
