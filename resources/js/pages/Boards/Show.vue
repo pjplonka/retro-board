@@ -678,6 +678,13 @@ const draftCard = { id: 'draft', text: '', is_mine: true, is_face_down: false };
                     <span class="text-sm text-slate-400 opacity-0 group-hover/name:opacity-100" aria-hidden="true">✎</span>
                 </button>
             </h1>
+            <span
+                v-if="board.upcoming"
+                class="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800"
+                title="Retro jeszcze się nie odbyło — dopisuj karteczki do tego dnia"
+            >
+                Zaplanowane na {{ new Date(`${board.scheduled_for}T00:00:00`).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' }) }}
+            </span>
             <span class="hidden truncate text-sm text-slate-500 lg:inline">— {{ phase.hint }}</span>
             <template #right>
                 <Link

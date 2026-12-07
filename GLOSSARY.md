@@ -8,6 +8,10 @@ A collaborative board where a team runs a retrospective together in real time, b
 A single retrospective session: one shared surface with its zones and cards, kept so the team can come back to it later.
 _Avoid_: Retro, session, room, tablica
 
+**Scheduled board**:
+A board whose retrospective day is still ahead; the team prepares it in advance and writes cards on it until that day.
+_Avoid_: Draft, future board, zaplanowane retro
+
 **Board Template**:
 A predefined set of zones (e.g. Start/Stop/Continue, Mad/Sad/Glad) chosen when a board is created.
 _Avoid_: Format, layout, preset

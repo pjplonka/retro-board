@@ -31,6 +31,8 @@ class BoardController extends Controller
                     'phase' => $board->phase->value,
                     'cards_count' => $board->cards_count,
                     'created_at' => $board->created_at->toIso8601String(),
+                    'scheduled_for' => $board->scheduled_for?->toDateString(),
+                    'upcoming' => $board->isUpcoming(),
                     'archived' => $board->archived_at !== null,
                 ]),
             'templates' => BoardTemplate::options(),
@@ -54,10 +56,11 @@ class BoardController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'template' => ['required', Rule::enum(BoardTemplate::class)],
             'carry_over_from' => ['nullable', 'string', Rule::exists('boards', 'id')],
+            'scheduled_for' => ['nullable', 'date'],
         ]);
 
         $board = DB::transaction(function () use ($validated, $request) {
-            $board = Board::create(['name' => $validated['name']]);
+            $board = Board::create(['name' => $validated['name'], 'scheduled_for' => $validated['scheduled_for'] ?? null]);
 
             foreach (BoardTemplate::from($validated['template'])->zones() as $position => $zone) {
                 $board->zones()->create([...$zone, 'position' => $position]);

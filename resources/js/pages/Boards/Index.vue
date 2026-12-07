@@ -1,5 +1,6 @@
 <script setup>
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { watch } from 'vue';
 import AppHeader from '../../components/AppHeader.vue';
 import { phaseInfo } from '../../lib/board';
 
@@ -10,11 +11,31 @@ const props = defineProps({
     carryOverSources: Array,
 });
 
+function localToday() {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+}
+
+function nameFor(date) {
+    return `Retro ${new Date(`${date}T00:00:00`).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}`;
+}
+
 const form = useForm({
-    name: `Retro ${new Date().toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}`,
+    name: nameFor(localToday()),
+    scheduled_for: localToday(),
     template: props.templates[0].value,
     carry_over_from: props.carryOverSources[0]?.id ?? null,
 });
+
+/** Keeps the suggested name in step with the chosen day, until someone types their own name. */
+watch(
+    () => form.scheduled_for,
+    (date, previous) => {
+        if (date && previous && form.name === nameFor(previous)) {
+            form.name = nameFor(date);
+        }
+    },
+);
 
 function toggleArchived(board) {
     router.visit(`/boards/${board.id}/archive`, { method: board.archived ? 'delete' : 'post', preserveScroll: true });
@@ -22,6 +43,15 @@ function toggleArchived(board) {
 
 function formatDate(iso) {
     return new Date(iso).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function formatDay(date) {
+    return new Date(`${date}T00:00:00`).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function daysUntil(date) {
+    const days = Math.round((new Date(`${date}T00:00:00`) - new Date(`${localToday()}T00:00:00`)) / 86400000);
+    return days === 1 ? 'jutro' : `za ${days} dni`;
 }
 </script>
 
@@ -43,6 +73,18 @@ function formatDate(iso) {
                     class="mb-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
                 />
                 <p v-if="form.errors.name" class="text-sm text-rose-600">{{ form.errors.name }}</p>
+
+                <label for="board-scheduled-for" class="mt-4 mb-1 block text-sm font-medium text-slate-700">Dzień retro</label>
+                <input
+                    id="board-scheduled-for"
+                    v-model="form.scheduled_for"
+                    type="date"
+                    class="mb-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200"
+                />
+                <p v-if="form.errors.scheduled_for" class="text-sm text-rose-600">{{ form.errors.scheduled_for }}</p>
+                <p v-else-if="form.scheduled_for > localToday()" class="text-xs text-slate-500">
+                    Tablica będzie oznaczona jako zaplanowane retro — do tego dnia każdy może dopisywać karteczki.
+                </p>
 
                 <fieldset class="mt-4">
                     <legend class="mb-2 text-sm font-medium text-slate-700">Szablon</legend>
@@ -106,13 +148,25 @@ function formatDate(iso) {
                     <li v-for="board in boards" :key="board.id" class="group relative">
                         <Link
                             :href="`/boards/${board.id}`"
-                            class="flex items-center gap-4 rounded-xl border border-slate-200 bg-white py-3 pr-48 pl-4 shadow-sm transition hover:border-indigo-300 hover:shadow"
+                            :class="[
+                                'flex items-center gap-4 rounded-xl border bg-white py-3 pr-48 pl-4 shadow-sm transition hover:border-indigo-300 hover:shadow',
+                                board.upcoming ? 'border-dashed border-amber-300' : 'border-slate-200',
+                            ]"
                         >
                             <div class="min-w-0 flex-1">
                                 <div class="truncate font-medium text-slate-900">{{ board.name }}</div>
-                                <div class="text-xs text-slate-500">{{ formatDate(board.created_at) }} · {{ board.cards_count }} karteczek</div>
+                                <div class="text-xs text-slate-500">
+                                    {{ board.scheduled_for ? formatDay(board.scheduled_for) : formatDate(board.created_at) }} · {{ board.cards_count }} karteczek
+                                </div>
                             </div>
-                            <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                            <span
+                                v-if="board.upcoming"
+                                class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800"
+                                :title="`Retro zaplanowane na ${formatDay(board.scheduled_for)}`"
+                            >
+                                Zaplanowane · {{ daysUntil(board.scheduled_for) }}
+                            </span>
+                            <span v-else class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
                                 {{ phaseInfo(board.phase).label }}
                             </span>
                         </Link>

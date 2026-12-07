@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['name', 'phase', 'votes_per_participant', 'facilitator_id', 'facilitator_seen_at', 'timer_started_at', 'timer_ends_at', 'discussed_type', 'discussed_id', 'archived_at', 'carried_over_from_id'])]
+#[Fillable(['name', 'phase', 'votes_per_participant', 'facilitator_id', 'facilitator_seen_at', 'timer_started_at', 'timer_ends_at', 'discussed_type', 'discussed_id', 'archived_at', 'carried_over_from_id', 'scheduled_for'])]
 class Board extends Model
 {
     /** @use HasFactory<BoardFactory> */
@@ -41,6 +41,7 @@ class Board extends Model
             'timer_started_at' => 'datetime',
             'timer_ends_at' => 'datetime',
             'archived_at' => 'datetime',
+            'scheduled_for' => 'date',
         ];
     }
 
@@ -142,6 +143,14 @@ class Board extends Model
         }
 
         $this->update(['carried_over_from_id' => $source->id]);
+    }
+
+    /**
+     * Whether the retrospective is planned for a day after today, so it is still being prepared.
+     */
+    public function isUpcoming(): bool
+    {
+        return $this->scheduled_for !== null && $this->scheduled_for->isAfter(today());
     }
 
     public function isFacilitatedBy(Participant $participant): bool

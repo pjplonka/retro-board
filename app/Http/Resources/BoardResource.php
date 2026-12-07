@@ -38,6 +38,8 @@ class BoardResource extends JsonResource
             'name' => $this->name,
             'phase' => $this->phase->value,
             'votes_per_participant' => $this->votes_per_participant,
+            'scheduled_for' => $this->scheduled_for?->toDateString(),
+            'upcoming' => $this->isUpcoming(),
             'facilitator' => $this->facilitator ? [
                 'id' => $this->facilitator->id,
                 'name' => $this->facilitator->name,

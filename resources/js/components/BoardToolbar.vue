@@ -56,6 +56,13 @@ function setVotes(event) {
         boardAction('patch', `/boards/${props.board.id}/settings`, { votes_per_participant: votes }, fail);
     }
 }
+
+function setScheduledFor(event) {
+    const date = event.target.value || null;
+    if (date !== props.board.scheduled_for) {
+        boardAction('patch', `/boards/${props.board.id}/settings`, { scheduled_for: date }, fail);
+    }
+}
 </script>
 
 <template>
@@ -99,6 +106,10 @@ function setVotes(event) {
         <slot />
 
         <div class="ml-auto flex flex-wrap items-center gap-3">
+            <label v-if="isFacilitator && board.phase === 'writing'" class="flex items-center gap-1.5 text-sm text-slate-600">
+                Dzień retro
+                <input type="date" :value="board.scheduled_for" class="rounded-md border border-slate-300 px-2 py-0.5 text-sm" @change="setScheduledFor" />
+            </label>
             <label v-if="isFacilitator && phaseIndex < 2" class="flex items-center gap-1.5 text-sm text-slate-600">
                 Głosy na osobę
                 <input

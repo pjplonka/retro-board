@@ -19,6 +19,7 @@ class BoardSettingsController extends Controller
         $validated = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:120'],
             'votes_per_participant' => ['sometimes', 'required', 'integer', 'min:1', 'max:20'],
+            'scheduled_for' => ['sometimes', 'nullable', 'date'],
         ]);
 
         if (isset($validated['votes_per_participant']) && $board->phase->order() >= Phase::Voting->order()) {
